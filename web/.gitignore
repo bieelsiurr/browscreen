@@ -13,3 +13,5 @@ pruebas/salida
 
 # Vídeos de redes: se rehacen con scripts/anuncio.mjs
 marketing/redes/video
+
+.wrangler/

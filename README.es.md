@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="https://browscreen.app/es/descargar"><b>Descargar</b></a> ·
+  <a href="../../releases/latest">Versiones</a> ·
   <a href="https://browscreen.app/es">Web</a> ·
   <a href="https://browscreen.app/es/ayuda">Ayuda</a> ·
   <a href="README.md">English</a>

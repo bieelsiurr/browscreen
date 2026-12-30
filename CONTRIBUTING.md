@@ -19,3 +19,7 @@ node tests/probar.cjs rapidas
 ```
 
 If you change the panel or the receiver, run also `node tests/probar.cjs receptor`. Tests never capture your real screen, microphone or sound. [How to prepare them](tests/README.md).
+
+## Releases
+
+GitHub does them on its own. When `main` receives a new version in `windows/app/package.json`, [the workflow](.github/workflows/release.yml) runs the quick tests, builds the installer and publishes the release. The notes come from the list of changes in `web/src/i18n/es.ts` and `en.ts`, so add the new version to both.

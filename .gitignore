@@ -35,3 +35,5 @@ tests/last.txt
 tests/browser-test/*/
 tests/browser-test/*.png
 web/pruebas/salida
+
+release-notes.md

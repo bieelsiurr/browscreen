@@ -1,0 +1,81 @@
+# Builds the installer and publishes a release when the version in windows/app/package.json is new.
+# Compila el instalador y publica la release cuando cambia esa versión. Lo demás no hace nada.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      - name: Is this version new?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content windows/app/package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Version: $version" }
+          $tags = gh release list --repo $env:GITHUB_REPOSITORY --limit 200 --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE) { throw 'Could not list the releases' }
+          $new = @($tags) -notcontains "v$version"
+          "version=$version" | Out-File $env:GITHUB_OUTPUT -Append -Encoding ascii
+          "new=$("$new".ToLower())" | Out-File $env:GITHUB_OUTPUT -Append -Encoding ascii
+          Write-Host "v$version, new: $new"
+
+      - name: Quick tests
+        if: steps.version.outputs.new == 'true'
+        run: |
+          npm.cmd ci --prefix windows/ui --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { throw 'npm' }
+          node tests/probar.cjs rapidas
+
+      # If browscreen.app already offers this version, the release carries that same file.
+      - name: Installer
+        if: steps.version.outputs.new == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $name = "Browscreen-$env:VERSION-win-x64-Setup.exe"
+          $code = curl.exe -sS --retry 3 -o $name -w '%{http_code}' "https://descargas.browscreen.app/$name"
+          if ($LASTEXITCODE) { throw 'Could not ask browscreen.app' }
+          if ($code -eq '404') {
+            Remove-Item $name -ErrorAction SilentlyContinue
+            npm.cmd ci --prefix tests/browser-test --ignore-scripts --no-audit --no-fund
+            if ($LASTEXITCODE) { throw 'npm' }
+            Push-Location windows
+            .\Build.ps1 -Cache ..\tests
+            Pop-Location
+            node tests/probar.cjs paquete
+            if ($LASTEXITCODE) { throw 'Package tests' }
+          } elseif ($code -ne '200') { throw "browscreen.app answered $code" }
+          if ((Get-Item $name).Length -lt 100MB) { throw 'The installer is incomplete' }
+          node .github/release-notes.mjs $env:VERSION $name | Out-Null
+          if ($LASTEXITCODE) { throw 'Release notes' }
+
+      - name: Publish
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$env:VERSION" "Browscreen-$env:VERSION-win-x64-Setup.exe" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Browscreen $env:VERSION" --notes-file release-notes.md --latest
