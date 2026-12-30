@@ -1,0 +1,80 @@
+const errors=[];const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const js=code=>win.webContents.executeJavaScript(code,true).catch(e=>{throw Error('en: '+code.slice(0,160)+' '+(errors||[]).join(' | ').slice(0,600))});
+const ok=async(code,name)=>{if(!await js(code))throw Error(name)};
+const snap=async name=>{win.webContents.invalidate();await sleep(150);fs.writeFileSync(path.join(dir,'w-'+name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true}),await sleep(120),await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG())};
+// La ventana de prueba va oculta y anima despacio: se espera a que la página llegue y se asiente.
+// Oculta, Windows le da 2 o 3 fotogramas por segundo: el reloj de las animaciones pasa a un temporizador.
+win.webContents.debugger.attach('1.3');await win.webContents.debugger.sendCommand('Page.enable');await win.webContents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument',{source:'window.requestAnimationFrame=f=>setTimeout(()=>f(performance.now()),16);window.cancelAnimationFrame=clearTimeout;delete Element.prototype.animate'});
+let at=0;
+const settle=async()=>{for(let i=0;i<200;i++){if(await js(`(()=>{const p=document.querySelector('.wPage');return !!p&&p.classList.contains('p${at}')&&[p,...p.querySelectorAll('*')].every(e=>!e.style.opacity||+e.style.opacity>.99)})()`)){await sleep(120);return}await sleep(30)}throw Error('la página '+at+' no llega')};
+const next=async()=>{await js("nextStep.click()");if(at<3){at++;await settle()}};
+const back=async()=>{await js("prevStep.click()");at--;await settle()};
+const fits=async name=>{await ok("(()=>{const b=document.querySelector('.wBody'),f=document.querySelector('#welcome footer').getBoundingClientRect();return b.scrollWidth<=b.clientWidth&&f.bottom<=innerHeight+1})()",'desborda '+name);
+ if((await js('innerHeight'))>=700)await ok("(()=>{const b=document.querySelector('.wBody');return b.scrollHeight<=b.clientHeight+1})()",'hace falta desplazarse en '+name)};
+const calls=[];
+const real=command;command=async(k,body)=>{if(k==='driver'){calls.push(k+body);return 'ok'}return real(k,body)};
+win.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});
+// Idiomas: módulo real que lee los archivos de la web en lugar de descargarlos.
+let offline=false,wait=0;const packs=path.resolve(dir,'../../../web/public/idiomas');
+languages=require('./languages').create({url:'x',file:path.join(dir,'idioma.json'),version:'0',request:async u=>{await sleep(wait);if(offline)throw Error('x');const f=path.join(packs,path.basename(u));return fs.existsSync(f)?new Response(fs.readFileSync(f)):new Response('',{status:404})}});
+fs.rmSync(path.join(dir,'idioma.json'),{force:true});
+await js("localStorage.clear();localStorage.lang='es'");await win.reload();await sleep(1500);
+const names=['idioma','como','uso','gratis'];
+for(const [width,height,tag] of [[1280,780,''],[900,700,'-medio'],[450,540,'-min']]){
+ win.setSize(width,height);await sleep(350);
+ for(let i=0;i<4;i++){await fits(names[i]+tag);await snap(names[i]+tag);if(i<3)await next()}
+ for(let i=0;i<3;i++)await back()
+}
+win.setSize(1280,780);await sleep(300);
+// Idioma: cambia al momento, se guarda y al terminar el panel sale traducido
+await js("document.querySelector('#welcome [data-lang=en]').click()");await sleep(300);
+await ok("welcomeTitle.textContent==='Choose your language'&&localStorage.lang==='en'&&document.documentElement.lang==='en'",'idioma al momento');
+if(lang!=='en')throw Error('idioma en el proceso principal');
+await snap('en-idioma');await next();await fits('how');await snap('en-como');await next();await fits('setup');
+await ok("(()=>{const a=document.querySelector('#welcome .powered').getBoundingClientRect(),b=nextStep.getBoundingClientRect();return a.bottom<=innerHeight&&a.height===20&&(a.top>=b.bottom||a.right<=b.left)})()",'firma');
+// Uso y sonido
+await js("document.querySelectorAll('.pick.art')[1].click()");await sleep(500);
+await ok("localStorage.screenUse==='mirror'&&document.querySelectorAll('.pick.art')[1].getAttribute('aria-pressed')==='true'",'duplicar');
+if(!displays().some(d=>d.id===chosen&&!d.virtual))throw Error('pantalla elegida');
+await js("document.querySelectorAll('.pick.chip')[0].click()");await sleep(500);
+if(mode!=='pc')throw Error('sonido');await ok("localStorage.audioMode==='pc'&&document.querySelector('.pick.chip').getAttribute('aria-pressed')==='true'",'sonido guardado');
+await snap('en-uso');
+if(!displays().some(d=>d.virtual)){await js("document.querySelector('.pick.art').click()");await sleep(300);await js("wDriver.click()");await sleep(100);if(!calls.includes('driver'))throw Error('instalador del monitor');await js("document.querySelectorAll('.pick.art')[1].click()");await sleep(300)}
+await next();await fits('plans');await ok("welcomeTitle.textContent==='Everything is free'&&!/\\bPRO\\b/.test(welcome.textContent)",'todo gratis');await snap('en-gratis');
+await next();await sleep(1500);
+await ok("!document.getElementById('welcome')&&localStorage.welcomeV2==='done'&&go.textContent==='Share'&&openSettings.textContent==='Settings'&&JSON.parse(localStorage.profilesV1).list[0].name==='Desktop'",'panel en ingles');
+await ok("(()=>{const t=document.body.innerText;return !/Compartir|Dónde|Dirección|dirección|Pantalla|Ajustes|receptor|Personalizar/.test(t)})()",'queda español');
+await ok("document.querySelector('.route[data-mode=pc]').getAttribute('aria-pressed')==='true'",'sonido tras recargar');await ok("(()=>{const a=powered.getBoundingClientRect();return a.bottom<=innerHeight&&a.top>=document.querySelector('.cols').getBoundingClientRect().bottom&&view.scrollHeight<=view.clientHeight+1})()",'firma del panel');await snap('en-panel');win.setSize(450,540);await sleep(300);await js('view.scrollTop=1e5');await snap('en-panel-min');win.setSize(1280,780);await sleep(300);
+await js("openSettings.click()");await sleep(400);await ok("!/Ajustes|Idioma|Puerto|Ayuda|Privacidad|Guardar/.test(settings.innerText)&&language.value==='en'",'ajustes en ingles');await snap('en-ajustes');
+// El receptor recibe el idioma de la app
+const page=await (await fetch(hub.info().url)).text();if(!page.includes("const given='en'"))throw Error('idioma del receptor');
+// Volver a español desde Ajustes, y volver a abrir y omitir la bienvenida
+await js("(()=>{language.value='es';language.dispatchEvent(new Event('change'))})()");await sleep(1500);
+await ok("go.textContent==='Compartir'&&JSON.parse(localStorage.profilesV1).list[0].name==='Escritorio'&&!document.getElementById('welcome')",'vuelta a español');
+await js("openSettings.click();guide.click()");await sleep(500);await ok("!!document.querySelector('#welcome[open]')&&!settings.open",'desde Ajustes');
+await js("document.querySelector('.dismiss').click()");await sleep(300);await ok("!document.getElementById('welcome')",'omitir');
+// Un Windows en francés: la primera pantalla se descarga y se pone sola en francés.
+const force=await win.webContents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(navigator,'language',{get:()=>'fr-CA'})"});
+at=0;win.setSize(1280,780);await js("localStorage.clear()");await win.reload();await sleep(1800);
+await ok("welcomeTitle.textContent==='Choisissez votre langue'&&localStorage.lang==='fr'&&document.documentElement.lang==='fr'",'francés automático');if(lang!=='fr')throw Error('francés en el proceso principal');
+await ok("document.querySelector('.wList [aria-pressed=true]').dataset.lang==='fr'&&document.querySelector('.wList button').dataset.lang==='fr'",'francés arriba');
+for(const [width,height,tag] of [[1280,780,''],[900,700,'-medio'],[450,540,'-min']]){
+ win.setSize(width,height);await sleep(350);
+ for(let i=0;i<4;i++){await fits('fr '+names[i]+tag);await snap('fr-'+names[i]+tag);if(i<3)await next()}
+ for(let i=0;i<3;i++)await back()
+}
+win.setSize(1280,780);for(let i=0;i<4;i++)await next();await sleep(1500);
+await ok("go.textContent==='Partager'&&openSettings.textContent==='Paramètres'&&!/Compartir|Share|Ajustes|Settings|Pantalla|Screen/.test(document.body.innerText)",'panel en francés');await snap('fr-panel');
+if(t('Elige un programa','Choose a program')!=='Choisissez un programme'||t('Pantalla {0}','Display {0}',2)!=='Écran 2'||baseLang()!=='en')throw Error('diálogos en francés');
+const fr=await (await fetch(hub.info().url)).text();if(!fr.includes("const given='fr'")||!fr.includes('Saisissez le PIN'))throw Error('receptor en francés');
+await js("openSettings.click()");await sleep(500);await ok("language.value==='fr'&&language.options.length>=3",'selector');await snap('fr-ajustes');
+// Al volver a abrir sin internet sigue en francés. Otro idioma no se descarga y se explica.
+offline=true;await win.reload();await sleep(1500);await ok("go.textContent==='Partager'",'francés sin internet');
+await js("language.add(new Option('Deutsch','de'));openSettings.click();language.value='de';language.dispatchEvent(new Event('change'))");await sleep(500);
+await ok("language.value==='fr'&&!language.disabled&&/Impossible de télécharger/.test(languageNote.textContent)&&localStorage.lang==='fr'",'fallo explicado');
+// Sin internet la primera vez: se queda en inglés y ofrece los dos que lleva dentro.
+fs.rmSync(path.join(dir,'idioma.json'),{force:true});languages=require('./languages').create({url:'x',file:path.join(dir,'idioma.json'),version:'0',request:async()=>{throw Error('x')}});
+await js("localStorage.clear()");await win.reload();await sleep(1500);await ok("welcomeTitle.textContent==='Choose your language'&&document.querySelectorAll('.wList button').length===2&&/internet connection/.test(document.querySelector('.wError').textContent)",'primera vez sin internet');await snap('sin-internet');
+await win.webContents.debugger.sendCommand('Page.removeScriptToEvaluateOnNewDocument',{identifier:force.identifier});
+if(errors.length)throw Error('consola '+errors.join(' | '));
+fs.writeFileSync(path.join(dir,'result.txt'),'WELCOME PASS');hub.close();app.exit(0);return;

@@ -1,0 +1,91 @@
+
+<div id="titlebar" aria-hidden="true"></div>
+<div id="view"><main><div id="brand"></div>
+<button id="newRelease" hidden></button>
+<div class="cols"><div class="left">
+<section id="sourceBox" class="card">
+<div class="cardHead"><h2 id="sourceTitle" data-tip="source" tabindex="0">¿Qué compartes?</h2><div id="tools"><button id="display" title="Abre la configuración de Windows para decidir a qué lado queda cada pantalla.">Colocar pantallas</button><button id="refresh" hidden>Actualizar</button></div></div>
+<select id="displayList" hidden aria-hidden="true"></select>
+<div id="tiles" role="group" aria-labelledby="sourceTitle"></div>
+<button id="driver" hidden>Instalar monitor virtual para extender</button>
+<div class="actions"><button id="go"><span id="goIcon"></span>Compartir</button><button id="stop" hidden><span id="stopIcon"></span>Detener</button><select aria-label="Calidad de imagen" id="quality" data-tip="quality"><option value="1080-60">1080p · 60 fps</option><option value="1080-30">1080p · 30 fps</option><option value="720-60">720p · 60 fps</option><option value="720-30">720p · 30 fps</option></select></div>
+<div class="status hush" id="msg" role="status">Listo para conectar</div><small id="hint" hidden></small>
+</section>
+<section class="card" id="soundBox">
+<h2 id="soundTitle" data-tip="sound" tabindex="0">¿Dónde suena?</h2>
+<div class="routes" role="group" aria-labelledby="soundTitle">
+<button class="route" data-mode="pc" aria-pressed="false"><span class="symbol"></span>Solo PC</button>
+<button class="route" data-mode="tv" aria-pressed="false"><span class="symbol"></span>Solo receptor</button>
+<button class="route" data-mode="both" aria-pressed="true"><span class="symbol"></span>Ambos</button>
+</div>
+<div class="under"><p id="routeHint"></p>
+<div id="sync" hidden><label for="delay" data-tip="delay" tabindex="0">Retardo</label><button id="minus" aria-label="Restar 10 ms">−</button><input id="delay" type="range" min="0" max="600" value="0"><button id="plus" aria-label="Sumar 10 ms">+</button><label class="msBox"><input id="ms" inputmode="numeric" maxlength="3" autocomplete="off" value="0" aria-label="Retardo en milisegundos"><span>ms</span></label></div></div>
+<div id="notice" role="status"></div>
+</section>
+</div>
+<section class="card pair" id="pair" data-face="idle">
+<div id="art" aria-hidden="true"></div>
+<h2 id="pairTitle"></h2>
+<div id="qr"></div>
+<p class="lead" id="pairText"></p>
+<div class="where"><small id="addressLabel" data-tip="address" tabindex="0">Tu dirección es siempre la misma</small><strong id="linkAddress" hidden></strong><strong id="address"></strong></div>
+<div class="pinBox"><div id="pin"></div><div id="pinTime" aria-hidden="true"><i></i></div><small id="help" data-tip="pin" tabindex="0"></small></div>
+<button id="castOpen" class="link" hidden>Enviar a un Chromecast</button>
+<div id="castBox" hidden><div id="castList" role="group" aria-label="Chromecast"></div><small id="castMsg" role="status"></small><button id="castClose" class="link">Volver al código</button></div>
+<div id="wall" hidden role="status"><strong id="wallTitle"></strong><small id="wallText"></small><button id="wallGo"></button></div>
+<div class="nums"><div><b id="nFps">–</b><small data-tip="fps" tabindex="0">fps</small></div><div><b id="nQuality">–</b><small data-tip="quality" tabindex="0">calidad</small></div><div><b id="nNet">–</b><small data-tip="ping" tabindex="0">red</small></div></div>
+<div id="approval" hidden role="status"><strong>¿Reconoces este dispositivo?</strong><b id="asker"></b><small>Podrá recibir la pantalla y el sonido.</small>
+<div class="row"><button id="deny">Rechazar</button><button id="allow">Permitir</button></div></div>
+<button id="revoke" hidden>Desvincular</button>
+</section>
+</div><div class="foot"><button id="powered" class="powered">Powered by browscreen.app</button><button id="footReport" class="powered">Informar de un problema</button></div></main></div>
+<dialog id="settings" class="drawer" aria-labelledby="settingsTitle">
+<div class="setNav"><h2 id="settingsTitle">Ajustes</h2>
+<div id="setTabs" role="tablist" aria-labelledby="settingsTitle" aria-orientation="vertical">
+<button role="tab" id="tabAccount" data-sec="Account" aria-controls="secAccount"><i class="sIco"><!--icon:LuUser--></i><span><b>Cuenta</b><small id="navAccount"></small></span></button>
+<button role="tab" id="tabSpeed" data-sec="Speed" aria-controls="secSpeed"><i class="sIco"><!--icon:LuGauge--></i><span><b>Rendimiento</b><small id="navSpeed"></small></span></button>
+<button role="tab" id="tabNet" data-sec="Net" aria-controls="secNet"><i class="sIco"><!--icon:LuWifi--></i><span><b>Conexión</b><small id="navNet"></small></span></button>
+<button role="tab" id="tabPrivacy" data-sec="Privacy" aria-controls="secPrivacy"><i class="sIco"><!--icon:LuShieldCheck--></i><span><b>Privacidad</b><small id="navPrivacy"></small></span></button>
+<button role="tab" id="tabHelp" data-sec="Help" aria-controls="secHelp"><i class="sIco"><!--icon:LuLifeBuoy--></i><span><b>Ayuda</b><small id="navHelp"></small></span></button>
+</div>
+<div class="setFoot"><select id="language" aria-label="Idioma"></select><small id="languageNote" role="status" hidden></small><small id="languageHint" hidden>Detén la transmisión para cambiar el idioma.</small><small id="version"></small></div></div>
+<button id="closeSettings" aria-label="Cerrar ajustes"><!--icon:close--></button>
+<div id="setBody">
+<section id="secAccount" role="tabpanel" aria-labelledby="tabAccount">
+<div class="sHero"><div><h3 id="accountTitle" data-tip="pro" tabindex="0">Tu cuenta</h3>
+<div id="who" hidden><strong id="whoMail"></strong></div>
+<p id="proInfo"></p><div id="proCode" hidden></div>
+<div class="row"><button id="proGo">Iniciar sesión</button><button id="proCancel" hidden>Cancelar</button><button id="accountRetry" hidden>Reintentar</button></div><small id="proMsg" role="status"></small></div><span class="sArt" id="artAccount"></span></div>
+<div id="accountMore" hidden>
+<form id="nameForm"><label for="accountName">Nombre</label><div class="row"><input id="accountName" maxlength="80" autocomplete="off" spellcheck="false"><button id="saveName" class="save" aria-label="Guardar"><span class="label">Guardar</span><i class="spin" aria-hidden="true"></i><i class="tick" aria-hidden="true"></i></button></div></form><span id="nameMsg" class="hush" role="status"></span>
+<template id="pcIcon"><!--icon:LuLaptop--></template><div class="pcsHead"><h4 id="pcsTitle">Tus PC</h4><p id="pcsInfo"></p></div><ul id="pcs" aria-labelledby="pcsTitle"></ul>
+<button id="accountWeb" class="link">Correo, seguridad y datos en la web <!--icon:out--></button>
+</div>
+<button id="proRemove" hidden>Cerrar sesión en este PC</button></section>
+<section id="secSpeed" role="tabpanel" aria-labelledby="tabSpeed" hidden>
+<h3 data-tip="rust" tabindex="0">¿Qué vas a ver en la otra pantalla?</h3>
+<input type="checkbox" id="nativeCapture" hidden>
+<div class="sModes" role="group" aria-label="Rendimiento"><button id="modeCalm"><span class="sArt" id="artCalm"></span><strong>Modo normal</strong><span>Documentos, chat y webs. El PC trabaja lo mínimo.</span><i class="on" aria-hidden="true"><!--icon:LuCheck--></i></button>
+<button id="modeTurbo"><span class="sArt" id="artTurbo"></span><strong>Modo Turbo</strong><span>Vídeo, juegos y mucho movimiento.</span><i class="on" aria-hidden="true"><!--icon:LuCheck--></i></button></div>
+<small id="engineState" role="status"></small><small id="stat"></small><button id="turboHelp" class="link">Cómo funciona <!--icon:out--></button></section>
+<section id="secNet" role="tabpanel" aria-labelledby="tabNet" hidden>
+<div class="sHero wire"><h3 class="hush">Conexión</h3><figure><span class="sArt" id="artPc"></span><figcaption>Este PC</figcaption></figure><div class="sWire"><i aria-hidden="true"></i><b id="netAddress"></b><i aria-hidden="true"></i></div><figure><span class="sArt" id="artScreen"></span><figcaption>Tu otra pantalla</figcaption></figure></div>
+<div class="sRow"><i class="sIco"><!--icon:LuRouter--></i><div><h4><label for="net" data-tip="net" tabindex="0">Red</label></h4><p>Si la otra pantalla no abre la dirección, prueba con otra.</p></div><select id="net"></select></div>
+<div class="sRow"><i class="sIco"><!--icon:LuLink--></i><div><h4><label for="link" data-tip="link" tabindex="0">Enlace personalizado</label></h4><p id="linkInfo"></p>
+<form id="linkForm" class="row"><label class="linkBox" for="link"><span id="linkHost"></span><input id="link" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button id="saveLink" class="save" aria-label="Guardar"><span class="label">Guardar</span><i class="spin" aria-hidden="true"></i><i class="tick" aria-hidden="true"></i></button></form><button id="removeLink" class="link" hidden>Quitar el enlace</button><span id="linkMsg" class="hush" role="status"></span></div></div>
+<div class="sRow"><i class="sIco"><!--icon:LuPlug--></i><div><h4><label for="port" data-tip="port" tabindex="0">Puerto</label></h4><p id="portInfo"></p>
+<form id="portForm" class="row"><input id="port" inputmode="numeric" maxlength="5" autocomplete="off"><button id="savePort" class="save" aria-label="Guardar"><span class="label">Guardar</span><i class="spin" aria-hidden="true"></i><i class="tick" aria-hidden="true"></i></button><button id="resetPort" type="button">Usar el mío</button></form><span id="portMsg" class="hush" role="status"></span></div></div></section>
+<section id="secPrivacy" role="tabpanel" aria-labelledby="tabPrivacy" hidden>
+<div class="sHero"><div><h3>La transmisión no sale de tu red</h3><p>Va directa de este PC a tu otra pantalla.</p></div><span class="sArt" id="artPrivacy"></span></div>
+<ul class="sTiles asks" id="privacyTiles"><li><button type="button" aria-expanded="false" aria-controls="ask0"><i class="sIco"><!--icon:LuMonitor--></i><strong>Solo la pantalla que eliges</strong><span>Con el sonido del PC y las notificaciones que salgan en ella.</span><span class="more" id="ask0">Si tienes varias pantallas, las demás no se ven. Al pulsar Detener se cortan la imagen y el sonido.</span><!--icon:LuChevronDown--></button></li><li><button type="button" aria-expanded="false" aria-controls="ask1"><i class="sIco"><!--icon:LuMicOff--></i><strong>Sin micrófono</strong><span>Browscreen no lo usa nunca.</span><span class="more" id="ask1">En una llamada sí se oye a los demás, porque su voz forma parte del sonido del PC.</span><!--icon:LuChevronDown--></button></li><li><button type="button" aria-expanded="false" aria-controls="ask2"><i class="sIco"><!--icon:LuUserCheck--></i><strong>Tú decides quién entra</strong><span>Cada pantalla necesita el PIN y tu permiso.</span><span class="more" id="ask2">El PIN caduca y se cambia solo. Aunque alguien lo acierte, no ve nada hasta que pulses Permitir en este PC.</span><!--icon:LuChevronDown--></button></li><li><button type="button" aria-expanded="false" aria-controls="ask3"><i class="sIco"><!--icon:LuHouse--></i><strong>Mejor en casa</strong><span>Conéctate solo en redes de confianza.</span><span class="more" id="ask3">El vídeo va cifrado, pero el PIN viaja por tu red sin cifrar. En el wifi de un hotel o una cafetería alguien podría verlo.</span><!--icon:LuChevronDown--></button></li></ul>
+<details id="privacyMore"><summary>Leer todos los detalles<!--icon:LuChevronDown--></summary><p>Se transmite la pantalla elegida y el sonido del sistema, incluidas las notificaciones. No se usa el micrófono y la transmisión no sale de tu red. Si inicias sesión, la app se conecta a Browscreen para enseñar tu cuenta. También se conecta para enseñar la lista de idiomas y descargar el que elijas. Si eliges un enlace personalizado, también guarda allí la dirección de este PC en tu red. El vídeo usa WebRTC y la vinculación usa HTTP local, así que conéctate solo en redes de confianza.</p><p>Si Windows pregunta por el cortafuegos, pulsa Permitir. Sin ese permiso, la otra pantalla no puede conectar.</p><p>Al abrirse, y después una vez al día, la app consulta en Browscreen cuál es la última versión.</p><p>Si informas de un problema, lo que escribas y los datos técnicos se envían a Browscreen al pulsar Enviar.</p></details></section>
+<section id="secHelp" role="tabpanel" aria-labelledby="tabHelp" hidden>
+<div class="sHero"><div><h3>¿Te echo una mano?</h3><p>Empieza por la guía o cuéntanos qué ha pasado.</p></div><span class="sArt" id="artHelp"></span></div>
+<div class="sTiles three acts"><button id="guide"><i class="sIco"><!--icon:LuSparkles--></i><strong>Ver la bienvenida otra vez</strong></button><button id="helpLink"><i class="sIco"><!--icon:LuBookOpen--></i><strong>browscreen.app/help</strong> <!--icon:out--></button><button id="problem" aria-expanded="false" aria-controls="review"><i class="sIco"><!--icon:LuBug--></i><strong>Informar de un problema</strong></button></div>
+<div id="review" hidden><form id="problemForm" novalidate><label for="problemText">¿Qué ha pasado?</label><textarea id="problemText" rows="5" maxlength="4000"></textarea>
+<label for="problemMail">Tu correo, si quieres respuesta</label><input id="problemMail" type="email" maxlength="254" autocomplete="off" spellcheck="false">
+<details id="tech"><summary>Datos técnicos que se envían<!--icon:LuChevronDown--></summary><p>La versión, tu Windows y los últimos sucesos de la app. Sin PIN, direcciones ni nada de tu pantalla. Puedes cambiarlos o borrarlos.</p><textarea id="details" aria-label="Datos técnicos" rows="7" maxlength="16000" spellcheck="false"></textarea></details>
+<div class="helpRow"><button id="sendReport" class="save" aria-label="Enviar"><span class="label">Enviar</span><i class="spin" aria-hidden="true"></i><i class="tick" aria-hidden="true"></i></button><button id="copyReport" type="button" class="link">Copiar informe</button></div></form></div><small id="reportStatus" role="status"></small>
+<div id="updates" class="sRow" hidden><i class="sIco"><!--icon:LuDownload--></i><div><h4>Actualizaciones</h4><p>Se comprueban automáticamente cuando no compartes. Tú decides si descargarlas.</p><small id="updateStatus" role="status"></small></div><button id="update">Buscar actualizaciones</button></div></section>
+</div></dialog>
+<div id="tip" popover="manual" role="tooltip"><span id="tipText"></span><button id="tipLink" class="link" tabindex="-1">Saber más en browscreen.app/help</button></div>

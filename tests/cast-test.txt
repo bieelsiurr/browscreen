@@ -1,0 +1,67 @@
+ // Chromecast inventado: TLS y mensajes reales en loopback, y la página real de la web con la biblioteca de Google simulada.
+ const trace=s=>fs.appendFileSync(path.join(__dirname,'result.txt'),s+'\n'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const until=async(why,ok,ms=15000)=>{const end=Date.now()+ms;while(!await ok()){if(Date.now()>end)throw Error(why);await sleep(100)}};
+ const run=(w,code)=>w.webContents.executeJavaScript(code,true).catch(e=>{throw Error(code.slice(0,160)+' · '+e.message)}),js=code=>run(win,code),{NS,CORE,encode,decode}=cast;
+ const keys=path.join(__dirname,'keys');fs.mkdirSync(keys,{recursive:true});
+ require('node:child_process').execFileSync(path.join(process.env.ProgramFiles,'Git/usr/bin/openssl.exe'),['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=cast','-keyout','k','-out','c'],{cwd:keys,windowsHide:true,stdio:'pipe'});
+ const shim="window.cast={framework:{system:{EventType:{SENDER_DISCONNECTED:'bye'},MessageType:{JSON:'JSON'}},CastReceiverOptions:function(){},CastReceiverContext:{getInstance:()=>window.ctx}}};window.sent=[];window.ctx={on:{},addCustomMessageListener(ns,f){this.message=f},addEventListener(k,f){this.on[k]=f},sendCustomMessage(ns,to,data){sent.push(data)},getSenders:()=>['pc'],stop(){window.stopped=true},start(o){window.options=o}};";
+ const page=fs.readFileSync(process.env.CAST_PAGE,'utf8').replace(/<script src="https:\/\/www\.gstatic\.com[^>]+><\/script>/,()=>'<script>'+shim+'</script>');
+ if(!page.includes('window.sent'))throw Error('biblioteca');
+ fs.writeFileSync(path.join(__dirname,'cast.html'),page);
+ let peer,tv,pump,mode='ok';
+ const open=async()=>{tv=new BrowserWindow({show:false,width:1280,height:720,webPreferences:{backgroundThrottling:false,autoplayPolicy:'no-user-gesture-required'}});await tv.loadFile(path.join(__dirname,'cast.html'))};
+ const say=(ns,data,from='receiver-0')=>peer.write(encode({from,to:'*',ns,data}));
+ const close=()=>{clearInterval(pump);if(tv&&!tv.isDestroyed())tv.destroy();tv=null};
+ const server=require('node:tls').createServer({key:fs.readFileSync(path.join(keys,'k')),cert:fs.readFileSync(path.join(keys,'c'))},s=>{
+  peer=s;let data=Buffer.alloc(0);s.on('error',()=>{});
+  s.on('data',async c=>{data=Buffer.concat([data,c]);while(data.length>=4&&data.length>=4+data.readUInt32BE(0)){const n=4+data.readUInt32BE(0),m=decode(data.subarray(4,n));data=data.subarray(n);
+   if(m.data.type==='LAUNCH'){
+    if(mode==='missing'){say(CORE+'receiver',{type:'LAUNCH_ERROR',reason:'NOT_FOUND'});continue}
+    open().then(()=>{
+     say(CORE+'receiver',{type:'RECEIVER_STATUS',status:{applications:[{appId:'TEST0001',sessionId:'s',transportId:'t',namespaces:[{name:NS}]}]}});
+     pump=setInterval(async()=>{if(!tv||tv.isDestroyed())return;const r=await tv.webContents.executeJavaScript('({sent:sent.splice(0),stopped:!!window.stopped})').catch(()=>null);if(!r)return;for(const x of r.sent)say(NS,x,'t');if(r.stopped){close();say(CORE+'receiver',{type:'RECEIVER_STATUS',status:{applications:[]}})}},100)
+    })
+   }
+   if(m.data.type==='STOP')close();
+   if(m.ns===NS&&tv)run(tv,'ctx.message('+JSON.stringify({data:m.data,senderId:'pc'})+')')
+  }})
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ cast.find=async()=>[{id:'uno',name:'Salón',model:'Chromecast',ip:'127.0.0.1',port:server.address().port},{id:'dos',name:'Dormitorio',model:'Chromecast Ultra',ip:'127.0.0.1',port:server.address().port}];
+ const snap=async name=>{await js("document.getAnimations().forEach(a=>{try{a.finish()}catch{}})");await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true});win.webContents.invalidate();await sleep(350);fs.writeFileSync(path.join(dir,name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG())};
+ await js("localStorage.lang='es';localStorage.welcomeV2='done'");await win.reload();await sleep(1500);
+ // Cortafuegos: cada estado con su texto, y nada cuando está bien.
+ for(const state of ['missing','blocked','strict','ok','']){
+  wall={state,network:'public'};await sleep(1200);
+  await js("document.getAnimations().forEach(a=>{try{a.finish()}catch{}})");const shown=await js("!$('wall').hidden&&$('wall').offsetHeight>0");if(shown!==['missing','blocked','strict'].includes(state))throw Error('cortafuegos '+state);
+  if(shown)await snap('permiso-'+state)
+ }
+ if(!await js("$('castOpen').offsetHeight===0"))throw Error('Chromecast antes de compartir');
+ await js(`const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
+  setInterval(()=>{let g=canvas.getContext('2d');g.fillStyle='green';g.fillRect(0,0,1920,1080);g.fillStyle='white';g.font='90px sans-serif';g.fillText(String(performance.now()|0),90,190)},50);
+  navigator.mediaDevices.getDisplayMedia=async()=>{const st=canvas.captureStream(20);const silent=ctx.createMediaStreamDestination();st.addTrack(silent.stream.getAudioTracks()[0]);return st};
+  $('go').disabled=false;$('go').click();0`);
+ wall={state:'missing',network:'public'};await until('botón',()=>js("$('castOpen').offsetHeight>0"));await sleep(1200);await snap('codigo-permiso');wall={state:'ok',network:'private'};
+ await until('sin permiso',()=>js("$('wall').hidden"));await snap('codigo');
+ const search=async()=>{await js("$('castOpen').click();0");await until('lista',()=>js("$('castList').children.length===2"))};
+ await search();await snap('chromecast');
+ if(!await js("$('qr').offsetHeight===0&&$('castBox').offsetHeight>0"))throw Error('lista encima del código');
+ mode='missing';await js("$('castList').children[1].click()");await until('error',()=>js("$('castMsg').textContent.includes('todavía no puede')"));if(hub.info().owner)throw Error('sesión tras el error');
+ await js("$('castClose').click();0");await until('volver',()=>js("$('qr').offsetHeight>0"));mode='ok';
+ for(const round of ['tele','pc','desvincular']){
+  await search();await js("[...$('castList').children].find(b=>b.textContent.includes('Salón')).click()");
+  let before=0;await until('imagen '+round,async()=>{if(!tv)return false;const r=await tv.webContents.executeJavaScript("({t:video.currentTime,w:video.videoWidth,live:document.documentElement.className})").catch(()=>({}));const ok=r.w===1920&&before>0&&r.t>before&&r.live==='live'&&hub.audible();before=r.t;await sleep(300);return ok},25000);
+  await until('en directo',()=>js("$('pair').dataset.face==='on'&&$('pair').dataset.mood==='happy'"));
+  await until('fps decodificados',()=>hub.decodedFps()>0);
+  if(await js("$('castBox').offsetHeight>0"))throw Error('lista en directo');
+  // Nadie puede usar por HTTP la sesión del Chromecast.
+  const r=await fetch(hub.url+'/tv/pair',{method:'POST',body:JSON.stringify({pin:'000000'})});if(r.status!==409)throw Error('segunda pantalla '+r.status);
+  if(round==='tele'){await snap('directo');await tv.webContents.executeJavaScript("ctx.message({senderId:'otro',data:{type:'offer',sdp:'v=0'}});finish()")}
+  if(round==='pc')await js("$('stop').click()");
+  if(round==='desvincular')await js("$('revoke').click()");
+  await until('cierre '+round,()=>!hub.info().owner&&!caster&&!castName&&!tv);
+  trace('PASS sesión y cierre: '+round);
+  if(round==='pc'){await js("$('go').disabled=false;$('go').click()");await until('otra vez',()=>js("$('castOpen').offsetHeight>0"))}
+ }
+ fs.rmSync(keys,{recursive:true,force:true});server.close();
+ trace('PASS');hub.close();app.exit(0);return

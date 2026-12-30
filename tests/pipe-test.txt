@@ -1,0 +1,66 @@
+ // Comparar ambas rutas en el protocolo interno real, sin pantalla, red externa ni audio.
+ const trace=x=>fs.appendFileSync(path.join(__dirname,'result.txt'),x+'\n');
+ const size=1920*1080*3/2,count=180,duration=Number(process.env.PIPE_SECONDS)*1000;
+ const producer=`
+  const frame=Buffer.alloc(${size},128);
+  const end=performance.now()+${duration};
+  let i=0;
+  function write(){
+   const now=performance.now();
+   if(${duration}?now>=end:i===${count})return;
+   frame.writeUInt32LE(i);frame.writeUInt32LE(i++,frame.length-4);
+   process.stdout.write(frame,()=>{
+    const wait=1000/60-(performance.now()-now);
+    if(${duration}&&wait>0)setTimeout(write,wait);
+    else write()
+   })
+  }
+  write()`;
+ async function consume(size){
+  const response=await fetch('/frames');
+  if(!response.ok)throw Error('frames');
+  const reader=response.body.getReader(),frame=new Uint8Array(size);
+  const view=new DataView(frame.buffer);
+  let n=0,offset=0,reads=0;
+  window.pipeFrames=0;
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   reads++;
+   for(let i=0;i<value.length;){
+    const bytes=Math.min(value.length-i,size-offset);
+    frame.set(value.subarray(i,i+bytes),offset);i+=bytes;offset+=bytes;
+    if(offset===size){
+     if(view.getUint32(0,true)!==n||view.getUint32(size-4,true)!==n||frame[size/2]!==128)throw Error('frame '+n);
+     window.pipeFrames=++n;offset=0
+    }
+   }
+  }
+  if(offset)throw Error('truncated');
+  return {n,reads}
+ }
+ for(const grouped of duration?[false,true]:[false,true,true,false]){
+  let child;
+  nativeFrames=()=>{
+   if(child)throw Error('duplicate');
+   child=spawn(process.env.TEST_NODE,['-e',producer],{windowsHide:true,stdio:['ignore','pipe','ignore']});
+   const body=grouped?frameStream(child.stdout):require('node:stream').Readable.toWeb(child.stdout,{strategy:{highWaterMark:4}});
+   return new Response(body,{headers:{'Content-Type':'application/octet-stream','Cache-Control':'no-store'}})
+  };
+  const start=performance.now(),cpu=process.cpuUsage();
+  let prev=start,usage=cpu,frames=0;
+  const interval=duration&&setInterval(async()=>{
+   const n=await win.webContents.executeJavaScript('window.pipeFrames');
+   const now=performance.now(),used=process.cpuUsage();
+   trace(JSON.stringify({grouped,seconds:Math.round((now-start)/1000),fps:+((n-frames)*1000/(now-prev)).toFixed(1),
+    cpuMs:Math.round((used.user+used.system-usage.user-usage.system)/1000),frames:n-frames,rssMB:Math.round(process.memoryUsage.rss()/1048576)}));
+   prev=now;usage=used;frames=n
+  },Math.min(60000,Math.max(1000,duration/4)));
+  try{
+   const {n,reads}=await win.webContents.executeJavaScript('('+consume.toString()+')('+size+')');
+   const elapsed=performance.now()-start,used=process.cpuUsage(cpu);
+   if(!n||(duration?elapsed<duration:n!==count))throw Error('count '+n);
+   trace(JSON.stringify({grouped,n,reads,ms:Math.round(elapsed),cpuMs:Math.round((used.user+used.system)/1000)}))
+  }finally{clearInterval(interval);if(child&&child.exitCode===null)child.kill()}
+ }
+ trace('PASS');hub.close();app.exit(0);return;

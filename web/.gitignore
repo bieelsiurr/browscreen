@@ -1,0 +1,15 @@
+node_modules
+.next
+.next-pruebas
+.data
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+pruebas/salida
+
+# Enlace de este equipo con el proyecto de Vercel
+.vercel
+
+# Vídeos de redes: se rehacen con scripts/anuncio.mjs
+marketing/redes/video

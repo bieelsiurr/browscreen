@@ -1,0 +1,25 @@
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms)),pj=c=>win.webContents.executeJavaScript(c,true);
+ // Motor ficticio: cuadros NV12 en memoria, sin capturar nada.
+ await pj(`(()=>{const real=window.fetch;window.engine='ok';window.starts=0;window.fetch=(u,o)=>{
+  if(u!=='/frames')return real(u,o);
+  window.starts++;if(window.engine==='no')return Promise.resolve(new Response('',{status:403}));
+  let timer;const f=new Uint8Array(1920*1080*1.5).fill(128);let n=0;
+  return Promise.resolve(new Response(new ReadableStream({start(c){o.signal.addEventListener('abort',()=>{clearInterval(timer);try{c.error(Error('abort'))}catch{}});timer=setInterval(()=>{if(window.engine==='hang')return;if(window.engine==='die'){clearInterval(timer);c.close();return}f.fill(++n%200+20,0,200000);if(c.desiredSize>-2)c.enqueue(f.slice())},50)},cancel(){clearInterval(timer)}})))}})()`);
+ const until=async(name,cond,limit=9000)=>{const t=Date.now();while(!await pj(cond)){if(Date.now()-t>limit)throw Error(name+' · '+await pj("JSON.stringify([!!nativeSession,nativeSession?.ready,engineFails,virtual1080,hint.textContent,stat.textContent,pc?.connectionState])"));await sleep(100)}trace(name+' OK '+(Date.now()-t)+' ms')};
+ const std="!nativeSession&&pc.video.track===stream.getVideoTracks()[0]&&pc.video.track.enabled",rust="nativeSession?.ready&&pc.video.track===nativeSession.track";
+ const moving=async name=>{const f="v.getVideoPlaybackQuality().totalVideoFrames",a=await tv.webContents.executeJavaScript(f);await sleep(900);const b=await tv.webContents.executeJavaScript(f);if(b-a<5)throw Error(name+': la TV no recibe '+(b-a));trace(name+' TV '+(b-a)+' cuadros')};
+ await until('monitor virtual a 1080p',"virtual1080",3000);
+ await tv.webContents.executeJavaScript('field.value="'+hub.info().pin+'";form.requestSubmit()');
+ await until('solicitud',"!approval.hidden",6000);await pj("allow.click()");
+ await until('estandar por defecto',"pc?.connectionState==='connected'&&starts===0&&"+std,18000);
+ await pj("nativeCapture.click()");await until('Rust opcional',rust,15000);await sleep(1500);await moving('Rust');
+ await pj("engine='hang'");await until('cuelgue a estandar',std+"&&!hint.hidden");await moving('estandar tras cuelgue');
+ await pj("engine='ok'");await until('reintento automatico',rust,12000);await moving('Rust recuperado');
+ await pj("engine='die'");await until('cierre a estandar',std);
+ await pj("engine='ok';quality.value='720-30';quality.onchange()");await sleep(600);await until('720p usa estandar',std+"&&hint.hidden");
+ const before=await pj('starts');await pj("quality.value='1080-60';quality.onchange()");await until('1080p60 vuelve a Rust',rust);
+ await pj("nativeCapture.click()");await until('desactivado en Ajustes',std);await moving('estandar elegido');
+ await pj("nativeCapture.click();nativeCapture.click();nativeCapture.click()");await until('cambios rapidos',rust);
+ await pj("engine='no';nativeCapture.click();setTimeout(()=>nativeCapture.click(),200)");await sleep(400);await until('motor ausente',std+"&&!hint.hidden");await moving('sin motor');
+ await pj('stopAll()');await sleep(300);if(await pj("nativeSession||!hint.hidden||stream"))throw Error('parada');
+ trace('PASS');hub.close();app.exit(0);return;

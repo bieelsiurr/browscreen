@@ -1,0 +1,81 @@
+
+#top:has([data-admin]) { background:#090909; color:#eee; }
+[data-admin] {-webkit-user-select:none;user-select:none}
+/* Lo único que hace falta copiar: lo que se escribe, los correos y los datos técnicos. */
+[data-admin] :is(input,textarea,pre,a[href^="mailto:"]) {-webkit-user-select:text;user-select:text}
+#top:has([data-admin]) :is(header,footer,[data-caras],[data-tabs] nav) {display:none}
+#contenido:has([data-admin]) > div {padding-top:0}
+#top:has([data-admin]) [data-tabs] {position:fixed;z-index:20;bottom:10px;left:142px;margin:0;padding:0;background:none;border:0}
+#top:has([data-admin]) [data-tabs]>button {font-size:13px;min-height:36px;padding:0 10px}
+[data-admin] {--color-panel:#181818;--color-gris:#aaa;--color-abeto:#25352f;--color-menta:#7ce6bc;display:grid;grid-template-columns:232px minmax(0,1fr);font-size:14px;line-height:1.5;align-items:start;min-height:100svh}
+.admin-side {position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;padding:0 12px;color:#b9b9b9}
+.admin-brand,.admin-side a {display:flex;align-items:center;gap:11px}
+.admin-brand {height:66px;justify-content:space-between;flex:none}
+.admin-brand a {gap:9px;font-size:18px;font-weight:700;letter-spacing:-.7px;color:white}
+.admin-brand small {margin-left:4px;vertical-align:2px;font-size:11px;letter-spacing:0;color:#6ee6b2;background:#15332a;padding:2px 6px;border-radius:5px}
+.admin-brand button {display:none}
+#admin-links {display:flex;flex-direction:column;flex:1;overflow:auto;min-height:0;padding-bottom:10px}
+.admin-side a {padding:9px 11px;border-radius:7px;min-height:38px;transition:background-color .15s,color .15s}
+.admin-group {display:grid;gap:6px}
+.admin-group + .admin-group {margin-top:22px}
+.admin-group p {padding:0 11px 2px;font-size:12px;color:#999}
+.admin-side svg {width:16px;height:16px;flex:none}
+.admin-group a:hover,.admin-side .admin-profile:hover {background:#1b1b1b;color:white}
+.admin-group a:active,.admin-side .admin-profile:active {background:#2c2c2c}
+/* La página en la que estás: negrita, fondo verde y una marca a la izquierda. */
+.admin-group a[aria-current] {position:relative;background:#15332a;color:white;font-weight:700}
+.admin-group a[aria-current]::before {content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:#50e5ac}
+.admin-group a[aria-current]:active {background:#1c4538}
+.admin-side a[aria-current] svg {color:#50e5ac}
+.admin-side b {margin-left:auto;color:#63e6b2;font-size:12px}
+.admin-search {position:relative;margin-bottom:18px;flex:none}
+.admin-search .campo {padding-inline:36px 30px}
+.admin-search :is(svg,kbd) {position:absolute;top:50%;translate:0 -50%;pointer-events:none;color:#ccc;transition:color .3s}
+.admin-search svg {left:13px}
+.admin-search kbd {right:14px}
+.admin-search:focus-within :is(svg,kbd) {color:white}
+/* Todos los campos del panel son el de la web, más bajo. */
+[data-admin] .campo {min-height:38px;font-size:14px}
+.admin-content form .campo + button {border-radius:9999px;min-height:38px;padding-inline:14px}.admin-side .admin-profile {margin-top:auto;width:125px}
+.admin-content {min-width:0;background:#111;border:1px solid #202020;border-radius:16px 0 0 16px;padding:0 clamp(16px,2vw,32px) 40px;margin-top:8px;min-height:calc(100svh - 8px)}
+.admin-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:18px 0;border-bottom:1px solid #282828;margin-bottom:20px}
+.admin-content h1 {font-size:20px;font-weight:600;letter-spacing:-.03em}
+.admin-head p {margin-top:4px;font-size:13px}
+.admin-content h2 {font-size:16px;letter-spacing:-.015em}
+.admin-content :is(button,a) {font-size:13px}
+.admin-content :is(button,.rounded-full) {min-height:32px;border-radius:7px;padding:6px 11px}
+.admin-content :is(.rounded-3xl,.rounded-2xl) {border-radius:10px}
+.admin-content :is(.py-10,.py-9) {padding-block:20px}
+.admin-content .gap-x-16 {column-gap:32px}
+.admin-content table {font-size:13px}
+.admin-content thead {background:#171717}
+.admin-content :is(th,td) {padding:10px}
+.admin-content tbody tr:hover {background:#1b1b1b}
+.admin-content [data-cifras] {padding:18px;background:#151515}
+.admin-content [data-cifras] dd:first-of-type {font-size:24px}
+.admin-content [data-cifras] dd + dd {font-size:13px}
+/* Lo pulsado se enciende en el acto y lo anterior se apaga. */
+.admin-content nav a[data-pulsado] {background:var(--color-neon);color:var(--color-tinta)}
+.admin-content nav:has(a[data-pulsado]) a[aria-current]:not([data-pulsado]) {background:rgb(255 255 255 / .1);color:#fff}
+/* Mientras carga, el esqueleto ocupa el sitio de los datos. Con el mismo título se quedan la cabecera, las cifras de la lista y los filtros. */
+.admin-content[data-cargando=otra] > :not(.admin-esqueleto,[role=status]) {display:none}
+.admin-content[data-cargando=igual] > :not(.admin-head,.admin-esqueleto,[role=status],[data-fijo],:has(> [data-fijo])) {display:none}
+.admin-content[data-cargando=igual]:has([data-fijo]) > [data-cifras] {display:grid}
+.admin-content[data-cargando=igual] > :has(> [data-fijo]) > :not([data-fijo]) {display:none}
+.hueso {display:block;border-radius:6px;background:#242424}
+.admin-esqueleto {animation:aparece .15s}
+@media(prefers-reduced-motion:no-preference){.hueso{animation:late 1.1s ease-in-out infinite alternate}}
+@keyframes late {to {opacity:.45}}
+@media(max-width:900px){
+[data-admin] .campo{font-size:16px}
+[data-admin]{display:block}
+.admin-side{height:auto;z-index:10;background:#090909}
+.admin-brand{height:54px}
+.admin-brand button{display:grid;place-items:center;width:44px;height:44px}
+#admin-links[data-open=false]{display:none}
+#admin-links{max-height:calc(100dvh - 60px);padding-bottom:16px}
+.admin-content{margin:0;border-radius:0;padding:0 14px 40px}
+#top:has([data-admin]) [data-tabs]{top:9px;bottom:auto;left:auto;right:60px}
+.admin-head nav{gap:4px}
+.admin-content .campo{min-width:0}
+}

@@ -1,0 +1,50 @@
+ // Sesión larga del Modo Turbo con vídeo inventado: proceso emisor, protocolo interno, panel, WebRTC y receptor oculto. No captura nada.
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms)),pj=c=>win.webContents.executeJavaScript(c,true),tj=c=>tv.webContents.executeJavaScript(c,true);
+ const total=Number(process.env.LONG_SECONDS),step=Math.min(60,Math.max(10,total/4));
+ // Una banda y un bloque que se mueven, para que el codificador trabaje siempre.
+ const producer=`
+  const w=1920,h=1080,base=Buffer.alloc(w*h*3/2,128);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)base[y*w+x]=40+((x>>4)*7+(y>>4)*13)%160;
+  let n=0,next=performance.now();
+  function write(){
+   const f=Buffer.from(base),x0=n*8%1500,y0=n*3%800;n++;
+   for(let y=y0;y<y0+240;y++)f.fill(200+(y&31),y*w+x0,y*w+x0+400);
+   const go=()=>{next=Math.max(next+1000/60,performance.now()-50);setTimeout(write,Math.max(0,next-performance.now()))};
+   process.stdout.write(f)?go():process.stdout.once('drain',go)
+  }
+  process.stdout.on('error',()=>process.exit());write()`;
+ let starts=0;
+ nativeFrames=()=>{
+  starts++;const child=engine=spawn(process.env.TEST_NODE,['-e',producer],{windowsHide:true,stdio:['ignore','pipe','ignore']});
+  child.on('exit',()=>{if(engine===child)engine=frames=null});
+  frames=frameStream(child.stdout).getReader();return nextFrames()
+ };
+ app.on('will-quit',()=>engine?.kill());
+ const until=async(name,cond,limit)=>{for(const t=Date.now();!await pj(cond);await sleep(100))if(Date.now()-t>limit)throw Error(name)};
+ await until('monitor virtual a 1080p','virtual1080',4000);
+ await tj('field.value="'+hub.info().pin+'";form.requestSubmit()');
+ await until('solicitud','!approval.hidden',8000);await pj('allow.click()');
+ await until('conexión',"pc?.connectionState==='connected'",20000);
+ await pj('nativeCapture.click()');await until('Modo Turbo','nativeSession?.ready',15000);await sleep(3000);
+ const read=async()=>{
+  const sent=await pj("pc.getStats().then(s=>{const o=[...s.values()].find(x=>x.type==='outbound-rtp'&&x.kind==='video')||{};return {n:o.framesSent,limit:o.qualityLimitationReason,coder:o.encoderImplementation}})");
+  const got=await tj("(q=>q.totalVideoFrames-q.droppedVideoFrames)(v.getVideoPlaybackQuality())"),m=app.getAppMetrics(),mb=t=>Math.round(m.filter(p=>!t||p.type===t).reduce((a,p)=>a+p.memory.workingSetSize,0)/1024);
+  return {t:performance.now(),sent,got,all:mb(),main:mb('Browser'),gpu:mb('GPU'),cpu:Math.round(m.reduce((a,p)=>a+p.cpu.percentCPUUsage,0))}
+ };
+ let a=await read();const rows=[],first=performance.now();
+ while(performance.now()-first<total*1000){
+  // La memoria sube y baja en diente de sierra. Lo que delata una fuga es el suelo de cada minuto.
+  let low=1e9,high=0;for(const t=performance.now();performance.now()-t<step*1000;await sleep(2000)){const m=Math.round(app.getAppMetrics().reduce((a,p)=>a+p.memory.workingSetSize,0)/1024);low=Math.min(low,m);high=Math.max(high,m)}
+  const b=await read(),s=(b.t-a.t)/1000;
+  if(!await pj('!!nativeSession?.ready')||starts!==1)throw Error('el Modo Turbo se ha parado a los '+Math.round((b.t-first)/1000)+' s');
+  const row={s:Math.round((b.t-first)/1000),fps:+((b.sent.n-a.sent.n)/s).toFixed(1),visto:+((b.got-a.got)/s).toFixed(1),MB:low,techo:high,principal:b.main,gpu:b.gpu,cpu:b.cpu,limite:b.sent.limit,codificador:b.sent.coder};
+  rows.push(row);trace(JSON.stringify(row));a=b
+ }
+ // Compara el primer y el último tercio, sin el primer minuto. Los picos sueltos no cuentan.
+ const list=rows.length>5?rows.slice(1):rows,third=Math.max(1,Math.floor(list.length/3)),mid=(l,k)=>l.map(x=>x[k]).sort((x,y)=>x-y)[l.length>>1];
+ const start=list.slice(0,third),end=list.slice(-third);
+ trace('fps '+mid(start,'fps')+' → '+mid(end,'fps')+' · vistos '+mid(start,'visto')+' → '+mid(end,'visto')+' · MB '+mid(start,'MB')+' → '+mid(end,'MB'));
+ if(mid(end,'fps')<mid(start,'fps')*.85)throw Error('los fps bajan con el tiempo');
+ if(total>=600&&mid(end,'MB')>mid(start,'MB')*1.3)throw Error('la memoria crece con el tiempo');
+ await pj('stopAll()');await sleep(500);if(engine)throw Error('el emisor sigue vivo');
+ trace('PASS');hub.close();app.exit(0);return;

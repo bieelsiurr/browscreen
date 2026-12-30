@@ -1,0 +1,284 @@
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const js=code=>win.webContents.executeJavaScript(code,true);
+// La ventana de prueba va oculta y anima despacio: antes de apuntar o capturar se terminan las transiciones.
+const still=()=>js("document.getAnimations().forEach(a=>{try{a.finish()}catch{}})");
+const snap=async name=>{
+ await still();
+ await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true});
+ win.webContents.invalidate();await sleep(350);
+ fs.writeFileSync(path.join(dir,name+'.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG())
+};
+await js("localStorage.lang='es'");await win.reload();await sleep(1500);
+if(!await js("!!document.querySelector('#welcome[open]')"))throw Error("Welcome missing");
+await snap('welcome');
+// Las opciones de la bienvenida tambien resaltan con opacidad al acabar su entrada
+{const spot=()=>js("(()=>{const e=[...document.querySelectorAll('#welcome .pick')].find(e=>!e.disabled),r=e.getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2),o:getComputedStyle(e).opacity}})()");
+ let p;for(let i=0;i<15;i++){p=await spot();if(p.o==='0.8')break;win.webContents.sendInputEvent({type:'mouseMove',x:p.x,y:p.y});await sleep(80);await still()}
+ if(p.o!=='0.8')throw Error('hover en la bienvenida '+p.o);win.webContents.sendInputEvent({type:'mouseMove',x:5,y:300})}
+for(let i=0;i<4;i++){await js("document.getElementById('nextStep').click()");await sleep(450)}
+if(!await js("!document.querySelector('#welcome')&&localStorage.getItem('welcomeV2')==='done'"))throw Error('bienvenida');
+await snap('dashboard');
+// Sin cuenta funciona todo menos el enlace personalizado.
+await js("openSettings.click()");await sleep(400);
+if(!await js("!port.disabled&&!savePort.hidden&&link.disabled&&linkInfo.textContent.includes('Inicia sesión')&&!proCode.offsetHeight&&!/\\bPRO\\b/.test(settings.textContent)"))throw Error('sin cuenta: ajustes');
+// Ventana centrada, por debajo de los botones de Windows, con la app desenfocada. Pulsar fuera cierra, soltar fuera un texto no
+{await still();const b=await js("(()=>{const r=settings.getBoundingClientRect(),c=getComputedStyle(settings,'::backdrop');return {x:r.left-(innerWidth-r.right),y:r.top-(innerHeight-r.bottom),top:r.top,blur:c.backdropFilter,op:c.opacity}})()");
+ if(Math.abs(b.x)>1||Math.abs(b.y)>1||b.top<40||!/blur\(18px\)/.test(b.blur)||b.op!=='1')throw Error('ventana de Ajustes '+JSON.stringify(b));const wide=await js("settings.offsetWidth");if(wide!==1180||await js("[...document.querySelectorAll('#setBody>section')].filter(e=>e.offsetHeight).length")!==1)throw Error('ancho de Ajustes '+wide);await snap('ventana-ajustes');
+ const put=(type,x,y)=>win.webContents.sendInputEvent({type,x,y,button:'left',clickCount:1});
+ put('mouseDown',640,300);put('mouseUp',30,300);await sleep(250);if(!await js("settings.open"))throw Error('soltar fuera cierra Ajustes');
+ put('mouseMove',30,300);put('mouseDown',30,300);put('mouseUp',30,300);await sleep(250);if(await js("settings.open"))throw Error('pulsar fuera no cierra Ajustes');await sleep(300)}
+// Botones del móvil: editar, grabar un atajo sin que Windows lo ejecute, código QR
+{const box="document.querySelector('#deck')",ask=async x=>JSON.parse(await js("call('deck',"+JSON.stringify(JSON.stringify(x))+")"));
+ await js("openDeck.click()");await sleep(900);await still();
+ if(!await js(box+".querySelectorAll('.dGrid button.full').length===6&&!deckPage.disabled&&"+box+".offsetWidth===1180&&"+box+".scrollWidth<="+box+".clientWidth"))throw Error('botones '+await js(box+".innerText"));
+ await snap('botones');
+ await js(box+".querySelector('[data-kind=keys]').click()");await sleep(100);await js("deckKeys.focus();deckKeys.click()");await sleep(100);
+ await js("deckKeys.dispatchEvent(new KeyboardEvent('keydown',{key:'Control',keyCode:17,ctrlKey:true,bubbles:true,cancelable:true}));deckKeys.dispatchEvent(new KeyboardEvent('keydown',{key:'F9',keyCode:120,ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true}))");await sleep(700);
+ let b=(await ask({do:'get'})).pages[0].list[0];if(b.kind!=='keys'||b.keys.join()!=='17,16,120'||b.label!=='Ctrl + Shift + F9')throw Error('atajo '+JSON.stringify(b));
+ await js(box+".querySelector('[data-kind=web]').click()");await sleep(100);await js("deckUrl.focus()");await win.webContents.insertText('twitch.tv');await sleep(700);
+ b=(await ask({do:'get'})).pages[0].list[0];if(b.url!=='https://twitch.tv/')throw Error('web '+JSON.stringify(b));
+ await js(box+".querySelector('[data-kind=scene]').click()");await sleep(600);b=(await ask({do:'get'})).pages[0].list[0];if(b.scene!=='Escritorio')throw Error('escena '+JSON.stringify(b));
+ if(!await js("window.deckScene('Reloj')&&!window.deckScene('Otra')&&window.deckScene('Escritorio')"))throw Error('escena desde Deck');
+ await js(box+".querySelector('[data-kind=app]').click()");await sleep(500);let no='';try{await ask({do:'save',pages:[{cols:1,rows:1,list:[{...b,kind:'app',path:'C:\\\\x.exe'}]}]})}catch(e){no=String(e)}if(!/no válido/.test(no))throw Error('ruta sin elegir '+no);
+ // Arrastrar con el ratón: a otra casilla, y al número de otra página. Mantener pulsado con su tiempo. Cuadrícula sin perder botones
+ {const now=async()=>(await ask({do:'get'})).pages,where=q=>js("(()=>{const r=document.querySelector('#deck "+q+"').getBoundingClientRect();return [Math.round(r.left+r.width/2),Math.round(r.top+r.height/2)]})()"),put=(type,[x,y],more={})=>win.webContents.sendInputEvent({type,x,y,button:'left',clickCount:1,...more});
+ const drag=async(a,b,shot)=>{a=await where(a);b=await where(b);put('mouseMove',a);put('mouseDown',a);for(let i=1;i<=8;i++){put('mouseMove',[Math.round(a[0]+(b[0]-a[0])*i/8),Math.round(a[1]+(b[1]-a[1])*i/8)],{modifiers:['leftButtonDown']});await sleep(30)}if(shot)await snap(shot);put('mouseUp',b);await sleep(500)};
+ const till=async(f,why)=>{let p;for(let i=0;i<30;i++){p=await now();if(f(p))return p;await sleep(100)}await snap('botones-fallo');throw Error(why+' '+JSON.stringify(p))},ids=p=>p.list.map(b=>b?.id||'').join(),on=q=>js("document.querySelector('#deck "+q+"').getAttribute('aria-pressed')==='true'");
+ const was=(await now())[0].list.map(b=>b.id);await drag('[data-to=c0]','[data-to=c3]','botones-arrastrar');await till(p=>ids(p[0])===[was[3],was[1],was[2],was[0],was[4],was[5]].join(),'arrastrar');if(!await on('[data-to=c3]'))throw Error('no queda elegido');
+ await drag('[data-to=c3]','[data-to=c0]');await till(p=>ids(p[0])===was.join(),'devolver');
+ await js("document.querySelector('#deck [data-to=c5]').click()");await sleep(150);if(!await js("deckHold.checked&&!!deckMax"))throw Error('el volumen no se mantiene');
+ await js("deckMax.focus()");for(const type of ['keyDown','keyUp'])win.webContents.sendInputEvent({type,keyCode:'Right'});await till(p=>p[0].list[5].hold===15,'tiempo');await snap('botones-tiempo');
+ const step=n=>js("document.querySelectorAll('#deck .dStep button')["+n+"].click()");if(!await js("[0,2].every(i=>document.querySelectorAll('#deck .dStep button')[i].disabled)"))throw Error('deja quitar casillas llenas');
+ await step(1);await sleep(150);await step(3);await till(p=>p[0].cols===3&&p[0].rows===4&&p[0].list.length===12&&[0,1,3,4,6,7].every((n,i)=>p[0].list[n]?.id===was[i]),'cuadrícula');await sleep(400);await snap('botones-cuadricula');
+ await js("deckPage.click()");await till(p=>p.length===2,'página');await js("document.querySelector('#deck [data-to=p0]').click()");await sleep(400);await drag('[data-to=c7]','[data-to=p1]');await till(p=>p[1]?.list[0]?.id===was[5]&&p[0].list[7]===null,'a otra página');if(!await on('[data-to=p1]'))throw Error('no abre la página');
+ await js("document.querySelector('#deck [data-to=p0]').click()");await sleep(200);await step(0);await sleep(100);await step(2);await till(p=>p[0].cols===2&&p[0].rows===3&&p[0].list.filter(Boolean).length===5,'volver a 2 x 3');
+ await js("document.querySelector('#deck [data-to=c0]').click()");await sleep(150)}
+ await js("deckDrop.click()");await sleep(500);if((await ask({do:'get'})).pages[0].list[0]!==null||await js(box+".querySelectorAll('.dGrid button.full').length")!==4)throw Error('quitar');
+ // Clic derecho: Borrar pregunta antes. Con Mayús, no. Escape cierra solo el menú
+ {const full=async()=>(await ask({do:'get'})).pages[0].list.filter(Boolean).length,menu=async n=>{const [x,y]=await js("(()=>{const r=document.querySelector('#deck [data-to=c"+n+"]').getBoundingClientRect();return [Math.round(r.left+r.width/2),Math.round(r.top+r.height/2)]})()");for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,x,y,button:'right',clickCount:1});await sleep(300);if(!await js("!!document.querySelector('#deckErase')"))throw Error('menú de borrar')};
+ await menu(1);await snap('botones-borrar');await js("deckErase.click()");await sleep(200);await snap('botones-confirmar');await js("document.querySelector('#deckMenu button').click()");await sleep(500);if(await full()!==4||await js("!!document.querySelector('#deckMenu')"))throw Error('cancelar borrar');
+ await menu(1);for(const type of ['keyDown','keyUp'])win.webContents.sendInputEvent({type,keyCode:'Escape'});await sleep(500);if(await js("!!document.querySelector('#deckMenu')||!document.querySelector('#deck')?.open"))throw Error('Escape en el menú');
+ await menu(1);await js("deckErase.dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}))");await sleep(600);if(await full()!==3)throw Error('borrar con Mayús');
+ await menu(2);await js("deckErase.click()");await sleep(200);await js("deckSure.click()");await sleep(600);if(await full()!==2)throw Error('borrar con confirmación')}
+ await js("deckPair.click()");await sleep(500);if(!await js("!!document.querySelector('#deckQr svg')"))throw Error('QR');await snap('botones-qr');
+ await js(box+".querySelector('.cardHead button').click()");await sleep(700);if((await ask({do:'get'})).waiting)throw Error('el código sigue vivo al cerrar')}
+await js("openCustom.click()");await sleep(500);if(await js("document.querySelector('#customize').offsetWidth")!==1180)throw Error('Personalizar y Ajustes no miden lo mismo');
+if(!await js("!newProfile.disabled&&document.querySelector('.deskToggle input').checked&&!document.querySelector('.deskToggle input').disabled&&!document.querySelector('.styles')&&document.querySelectorAll('#customize option:disabled').length===0"))throw Error('sin cuenta: escenas');
+await js("document.querySelector('.deskToggle input').click()");await sleep(700);
+await js("document.querySelectorAll('.styles button')[1].click()");await sleep(700);
+if(!await js("(()=>{const s=JSON.parse(localStorage.profilesV1),b=document.querySelectorAll('.styles button');return s.list[0].style==='clock'&&!s.list[0].desktop&&[...b].every(x=>!x.disabled)&&!document.querySelector('.custom [role=alert]')})()"))throw Error('fondos');
+{const r=restConfig;if(!r||r.desktop||r.style!=='clock')throw Error('reloj en el proceso principal')}
+if(!await js("/^\\d\\d:\\d\\d:\\d\\d$/.test([...document.querySelector('.preview').shadowRoot.querySelectorAll('.idleTime>span')].map(e=>e.lastChild.textContent).join(''))&&[...document.querySelectorAll('.fonts button')].every(b=>!b.disabled)&&!!document.querySelector('[type=datetime-local]')&&!!document.querySelector('.hourRow')"))throw Error('reloj '+await js("document.querySelector('.preview').shadowRoot.textContent"));
+await snap('escenas');await js("document.querySelector('.deskToggle input').click()");await sleep(500);
+await js("document.querySelector('#customize .cardHead button').click()");await sleep(500);await js("goSettings('Account')");
+const asked=[];let person=null,end='',code='',granted=[],host='browscreen.app',named='';license={can:r=>granted.includes(r),tick(){},setLink:async n=>{await sleep(50);if(n==='ocupado')throw Error('Ese nombre no está disponible. Prueba con otro.');named=n},account:async x=>{await sleep(50);asked.push(x);if(person&&x.name!==undefined)person={...person,name:x.name};if(person&&x.remove)person={...person,devices:person.devices.filter(d=>d.id!==x.remove)}},info:()=>({ready:true,signed:!!granted.length||!!person,account:person,host,link:granted.includes('link')?named:'',rights:granted,code,end})};
+await sleep(1200);await snap('sin-cuenta');
+{
+ const line='2026-01-01T10:00:00.000Z 0.4.16 ';
+ if(statusForLog('error privado\ntexto')!=='otro aviso'||statusForLog('En directo')!=='En directo')throw Error('privacidad del registro');
+ const sample=diagnostics(line+'medida 60 s · Rust · fps 58 (min 44) · memoria 312 MB · codificador privado\n'+line+'estado secreto\n'+line+'error principal privado','0.4.16','10');
+ if(!sample.includes('fps 58')||!sample.includes('312 MB')||/secreto|privado/.test(sample))throw Error('filtro de diagnóstico');
+ await js("goSettings('Help');document.getElementById('problem').click()");
+ for(let i=0;i<50&&await js("document.getElementById('review').hidden");i++)await sleep(100);
+ if(!await js("document.activeElement.id==='problemText'&&document.getElementById('details').value.includes('Browscreen')"))throw Error('informe de soporte');
+ // El informe pasa por el proceso principal con la versión de verdad.
+ const real=license.report;let got=null;license.report=async x=>{got=x};
+ await js("problemText.value='Prueba';problemMail.value='persona@ejemplo.test';problemText.scrollIntoView({block:'center'});0");await snap('informe');
+ await js("sendReport.click()");for(let i=0;i<30&&!got;i++)await sleep(100);license.report=real;
+ if(got?.text!=='Prueba'||got.mail!=='persona@ejemplo.test'||got.version!==app.getVersion()||!got.details.includes('Browscreen')||!/^[0-9a-f-]{36}$/.test(got.id))throw Error('envío del informe');
+ for(let i=0;i<30&&!await js("review.hidden");i++)await sleep(100);
+ if(!await js("review.hidden&&reportStatus.textContent.length>5"))throw Error('aviso de informe enviado');
+ await js("goSettings('Account')");
+}
+code='ABCD-2345';await sleep(1200);if(!await js("proCode.textContent==='ABCD-2345'&&!proCancel.hidden"))throw Error('codigo');await snap('activando');
+code='';granted=['link'];await sleep(1200);
+if(!await js("proGo.hidden&&!proRemove.hidden&&proInfo.textContent.includes('Conéctate')"))throw Error('sesión sin datos');
+// Cuenta: nombre y quitar otro PC
+granted=[];person={email:'ana@ejemplo.test',name:'Ana',max:3,devices:[{id:'1',name:'PC de Ana',own:true},{id:'2',name:'Portátil',own:false}]};await sleep(1200);
+if(!await js("proGo.hidden&&!proRemove.hidden&&whoMail.textContent==='ana@ejemplo.test'&&accountName.value==='Ana'&&pcs.querySelectorAll('li:not(.free)').length===2&&pcs.querySelectorAll('button').length===1"))throw Error('cuenta');await snap('cuenta');
+await js("accountName.focus();accountName.value='Eva';0");await sleep(1200);if(!await js("accountName.value==='Eva'"))throw Error('el nombre se borra al escribir');
+await js("saveName.click()");await sleep(1900);if(person.name!=='Eva'||!await js("accountName.value==='Eva'&&!saveName.dataset.state"))throw Error('guardar nombre');
+await js("pcs.querySelector('button').click()");await sleep(100);if(person.devices.length!==2||!await js("pcs.querySelector('button').textContent==='Confirmar'"))throw Error('confirmar quitar PC');
+await js("pcs.querySelector('button').click()");await sleep(700);if(person.devices.length!==1||await js("pcs.querySelectorAll('li:not(.free)').length")!==1)throw Error('quitar PC');
+granted=['link'];person=null;await sleep(1200);if(!await js("accountMore.hidden&&!accountRetry.hidden&&proInfo.textContent.includes('Conéctate')"))throw Error('cuenta sin conexión');
+await js("proRemove.click()");if(!await js("proRemove.textContent==='Confirmar'"))throw Error('confirmar baja');await js("proAsk=false;closeSettings.click()");await sleep(400);
+if(!await js("view.scrollHeight<=view.clientHeight+1"))throw Error('no cabe sin desplazarse '+await js("view.scrollHeight+'/'+view.clientHeight"));
+// Pie: aire con el panel, los dos botones separados, efecto al pulsar y acceso directo al informe
+{const f=await js("(()=>{const r=e=>e.getBoundingClientRect(),c=r(document.querySelector('.cols')),a=r(powered),b=r(footReport);return [a.top-c.bottom,b.left-a.right,view.getBoundingClientRect().bottom-a.bottom]})()");if(f[0]<12||f[1]<24||f[2]<2)throw Error('pie '+f);
+ const p=await js("(()=>{const r=footReport.getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()");
+ win.webContents.sendInputEvent({type:'mouseMove',...p});win.webContents.sendInputEvent({type:'mouseDown',...p,button:'left',clickCount:1});await sleep(200);await still();
+ if(await js("getComputedStyle(footReport).opacity")!=='0.6')throw Error('pie al pulsar '+await js("[getComputedStyle(footReport).opacity,footReport.matches(':active'),footReport.matches(':hover'),document.elementFromPoint("+p.x+","+p.y+")?.id,document.hasFocus(),footReport.getAnimations().length].join()"));await snap('pie');
+ win.webContents.sendInputEvent({type:'mouseUp',...p,button:'left',clickCount:1});
+ for(let i=0;i<50&&!await js("settings.open&&!review.hidden&&document.activeElement===problemText");i++)await sleep(100);await sleep(400);
+ if(!await js("settings.open&&document.activeElement===problemText&&(()=>{const r=problemText.getBoundingClientRect();return r.top>0&&r.bottom<innerHeight})()"))throw Error('informe desde el pie');await snap('pie-informe');
+ await js("problem.click();closeSettings.click()");await sleep(400);
+ // Al volver a abrir, Ajustes empieza arriba
+ await js("openSettings.click()");await sleep(300);if(await js("setBody.scrollTop"))throw Error('Ajustes no empieza arriba');await js("closeSettings.click()");win.webContents.sendInputEvent({type:'mouseMove',x:5,y:300});await sleep(400)}
+if(await js("(document.title='prueba',new Promise(r=>setTimeout(()=>r(document.getElementById('titlebar').textContent),50)))")!=='prueba')throw Error('titlebar');
+// Raton real: desplegable, foco, hover y margenes
+const at=async sel=>js("(()=>{const r=document.querySelector('"+sel+"').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()");
+const press=async sel=>{await still();const p=await at(sel);for(const type of ['mouseMove','mouseDown','mouseUp'])win.webContents.sendInputEvent({type,...p,button:'left',clickCount:1});await sleep(400)};
+await js("openCustom.click()");await sleep(500);
+await press('#customize .pbar select');
+if(!await js("document.querySelector('#customize .pbar select').matches(':open')&&getComputedStyle(document.querySelector('#customize .pbar select')).outlineStyle==='none'"))throw Error('desplegable '+await js("(()=>{const s=document.querySelector('#customize .pbar select'),r=s.getBoundingClientRect();return [s.matches(':open'),getComputedStyle(s).outlineStyle,r.x,r.y,r.width,innerWidth,document.elementFromPoint(r.x+9,r.y+9)?.tagName].join()})()"));
+await snap('desplegable');
+await press('#customize .pbar option:nth-of-type(2)');
+if(!await js("JSON.parse(localStorage.profilesV1).index===1&&!document.querySelector('#customize .pbar select').matches(':open')"))throw Error('elegir escena '+await js("localStorage.profilesV1"));
+await js("(()=>{const s=document.querySelector('#customize .pbar select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'0');s.dispatchEvent(new Event('change',{bubbles:true}))})()");await sleep(300);await js("document.querySelector('#customize .cardHead button').click()");await sleep(500);
+// Ayuda flotante: aparece al pasar por el título, se puede entrar en ella, se va sola y funciona dentro de Ajustes.
+{const move=async p=>{win.webContents.sendInputEvent({type:'mouseMove',...p});await sleep(100)},shown="tip.matches(':popover-open')";
+ await js("document.querySelector('.route[data-mode=both]').click()");await sleep(400);
+ const p=await at('#sync label');await move(p);await sleep(700);for(let i=0;i<30&&!await js(shown);i++)await sleep(100);
+ if(!await js(shown+"&&/receptor suena antes/.test(tip.textContent)&&tip.textContent.endsWith('Saber más en browscreen.app/help')"))throw Error('ayuda de Retardo');await snap('ayuda-retardo');
+ await move(await at('#tipLink'));await sleep(500);if(!await js(shown))throw Error('la ayuda se cierra al entrar');
+ await js("window.realCall=call;call=async(k,b)=>k==='help'?(window.helped=true,'ok'):realCall(k,b);0");await press('#tipLink');if(!await js("window.helped&&!"+shown))throw Error('enlace de la ayuda');await js("call=realCall;0");
+ await move(p);await sleep(700);await move({x:5,y:300});for(let i=0;i<25&&await js(shown);i++)await sleep(100);if(await js(shown))throw Error('la ayuda no se va');
+ await js("goSettings('Net')");await sleep(400);await still();await move(await at('#settings label[for=port]'));let tipWait=0;while(tipWait<30&&!await js(shown+"&&!!tip.closest('#settings')")){tipWait++;await sleep(100)}fs.appendFileSync(path.join(dir,'esperas.txt'),'ayuda en Ajustes '+tipWait*100+' ms\n');await still();
+ if(!await js(shown+"&&!!tip.closest('#settings')&&(()=>{const r=tip.getBoundingClientRect();return r.right<=innerWidth&&r.bottom<=innerHeight&&document.elementFromPoint(r.left+20,r.top+20).closest('#tip')===tip})()")){await snap('fallo');throw Error('ayuda en Ajustes '+await js("(()=>{const r=tip.getBoundingClientRect(),q=document.querySelector('#settings label[for=port]').getBoundingClientRect();return JSON.stringify([tip.matches(':popover-open'),!!tip.closest('#settings'),tipText.textContent.slice(0,30),r.x,r.y,q.x,q.y,settings.scrollTop,review.hidden,document.elementFromPoint(q.x+9,q.y+9)?.outerHTML.slice(0,60)])})()"))};await snap('ayuda-puerto');
+ await js("closeSettings.click()");await sleep(400);if(await js(shown))throw Error('la ayuda sobrevive a Ajustes');
+ const missing=await js("[...document.querySelectorAll('[data-tip]')].filter(e=>!tips[e.dataset.tip]).map(e=>e.dataset.tip)");if(missing.length)throw Error('ayudas sin texto '+missing);
+ if(await js("openCustom.offsetHeight")>38)throw Error('botones altos')}
+{const p=await at('.route[data-mode=both]');win.webContents.sendInputEvent({type:'mouseMove',...p});await sleep(400);await snap('hover');win.webContents.sendInputEvent({type:'mouseMove',x:5,y:300})}
+const gaps=await js("(()=>{const v=view.getBoundingClientRect(),c=document.querySelector('.cols').getBoundingClientRect(),h=document.querySelector('header').getBoundingClientRect();return [h.top-v.top,v.bottom-c.bottom]})()");
+if(Math.abs(gaps[0]-gaps[1])>1||gaps[0]<20)throw Error('margenes '+gaps);
+await js("document.getElementById('openCustom').click()");
+await sleep(350);
+await js("document.getElementById('newProfile').click()");
+await sleep(550);
+await js("document.querySelector('.deskToggle input').click()");
+await sleep(550);
+await js("document.querySelectorAll('.styles button')[1].click()");
+await sleep(450);
+if(!await js("JSON.parse(localStorage.profilesV1).list[3].style==='clock'"))throw Error('profile');
+await snap('profile');
+// Reloj: letra, tamaño, nota, ciudad, cuenta atrás y hora de la escena
+{const set=(sel,value)=>js("(()=>{const e=document.querySelector("+JSON.stringify(sel)+"),k=e.tagName==='SELECT'?HTMLSelectElement:HTMLInputElement;Object.getOwnPropertyDescriptor(k.prototype,'value').set.call(e,"+JSON.stringify(value)+");e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}))})()");
+ await js("document.querySelectorAll('.fonts button')[1].click()");await sleep(100);await js("[...document.querySelectorAll('.colors button')].forEach(b=>b.click())");await sleep(100);
+ await set('[aria-label="Nota"]','Vuelvo en 5 minutos');await set('[aria-label="Hora de otra ciudad"]','Asia/Tokyo');await set('[aria-label="Cuenta atrás"]','Año nuevo');await set('[type=datetime-local]','2099-01-01T00:00');await sleep(700);
+ const r=restConfig;if(r.font!=='bahn'||!r.big||!r.end||r.zone!=='Asia/Tokyo'||r.city!=='Tokio'||r.goal!=='2099-01-01T00:00'||r.note!=='Vuelvo en 5 minutos')throw Error('reloj a medida '+JSON.stringify({...r,image:''}));
+ // Lo mismo, en la ventana de verdad que va a la otra pantalla
+ {const o=new BrowserWindow({width:1280,height:720,useContentSize:true,frame:false,show:false,webPreferences:{sandbox:true,contextIsolation:true,backgroundThrottling:false}});await paintRest(o,r);await sleep(1500);
+  const real=await o.webContents.executeJavaScript("document.fonts.load('900 20px Inter').then(face=>{const b=document.querySelector('.idleTime').getBoundingClientRect();return {cards:document.querySelectorAll('.idleCards>div').length,font:face.length>0,inside:b.left>0&&b.right<innerWidth,date:document.querySelector('.idleBox').children[1].textContent}})");
+  if(real.cards!==3||!real.font||!real.inside||!/^[A-ZÁÉ][a-zá-ú]+, \d+ de [a-z]+$/.test(real.date))throw Error('ventana de reposo '+JSON.stringify(real));
+  fs.writeFileSync(path.join(dir,'reposo-real.png'),(await o.webContents.capturePage()).toPNG());o.destroy()}
+ const cards=await js("[...document.querySelector('.preview').shadowRoot.querySelectorAll('.idleCards>div')].map(e=>e.textContent).join('|')");if(!/^Tokio\d\d:\d\d\|Año nuevo\d+ d \d+ h\|Vuelvo en 5 minutos$/.test(cards))throw Error('tarjetas '+cards);
+ // Los estilos del panel no llegan a la vista previa
+ if(!await js("getComputedStyle(document.querySelector('.preview').shadowRoot.querySelector('.idleTime>span')).backgroundColor==='rgba(0, 0, 0, 0)'"))throw Error('estilos del panel en la vista previa');
+ if(await js("document.querySelector('#customize').scrollWidth>document.querySelector('#customize').clientWidth"))throw Error('el cajón se desborda');
+ await snap('reloj-medida');await js("document.querySelector('#customize').scrollTo(0,9999)");await sleep(300);await snap('reloj-medida-abajo');await js("document.querySelector('#customize').scrollTo(0,0)");
+ // La primera escena se activa sola a su hora, al cerrar el cajón
+ const now=new Date(Date.now()-60000),hour=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+ await js("document.querySelector('#customize .cardHead button').click()");await sleep(500);
+ const saved=await js("localStorage.profilesV1");await js("openCustom.click()");await sleep(400);await set('.hourRow input',hour);await sleep(300);
+ await js("(()=>{const e=document.querySelector('#customize .pbar select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,'0');e.dispatchEvent(new Event('change',{bubbles:true}))})()");await sleep(300);
+ await js("localStorage.sceneTick=Date.now()-300000");if(await js("JSON.parse(localStorage.profilesV1).index")!==0)throw Error('escena antes de la hora');
+ await js("document.querySelector('#customize .cardHead button').click()");await sleep(700);
+ if(await js("JSON.parse(localStorage.profilesV1).index")!==3)throw Error('la escena no se activa a su hora');
+ await js("openCustom.click()");await sleep(400);await set('.hourRow input','');await sleep(300);{const a=JSON.parse(await js('localStorage.profilesV1')),b=JSON.parse(saved);if(a.index!==b.index||JSON.stringify(a.list)!==JSON.stringify(b.list))throw Error('quitar la hora')}}
+await js("document.querySelectorAll('.styles button')[2].click()");
+await sleep(450);
+await js(`(async()=>{
+ const canvas=document.createElement('canvas');canvas.width=48;canvas.height=48;
+ const blob=await new Promise(r=>canvas.toBlob(r));
+ const transfer=new DataTransfer();transfer.items.add(new File([blob],'test.png',{type:'image/png'}));
+ const picker=document.querySelector('input[type=file]');picker.files=transfer.files;picker.dispatchEvent(new Event('change',{bubbles:true}));
+})()`);
+await sleep(850);
+if(!await js("JSON.parse(localStorage.profilesV1).list[3].image.startsWith('data:image/jpeg')"))throw Error('image');
+if(!await js("new Promise(r=>{const i=new Image();i.onload=()=>r(true);i.onerror=()=>r(false);i.src=JSON.parse(localStorage.profilesV1).list[3].image})"))throw Error('vista previa bloqueada');
+await js("document.querySelectorAll('.styles button')[3].click()");
+await sleep(500);
+await snap('stream');
+await js("document.querySelector('[aria-label=\"Eliminar escena\"]').click()");
+await sleep(250);
+await js("document.querySelector('[aria-label=\"Eliminar escena\"]').click()");
+await sleep(450);
+if(!await js("JSON.parse(localStorage.profilesV1).list.length===3"))throw Error('delete');
+await js("document.querySelector('#customize .cardHead button').click()");
+await sleep(40);if(!await js("!!document.querySelector('#customize:not([open])')"))throw Error('salida animada');
+await sleep(700);
+if(await js("!!document.querySelector('#customize')"))throw Error('cajon');
+await js("goSettings('Speed')");await sleep(400);
+if(!await js("settings.open&&!port.disabled&&!savePort.hidden"))throw Error('puerto');
+if(await js("nativeCapture.checked"))throw Error('estandar por defecto');
+if(await js("/rust|captura estándar/i.test(document.body.innerText)")||!await js("!!turboHelp.offsetHeight&&settings.innerText.includes('Modo Turbo')"))throw Error('textos de Turbo');
+if(await js("/[\\u2190-\\u21ff\\u2700-\\u27bf]/.test(view.textContent+settings.textContent)||!settings.querySelector('#helpLink svg')||!settings.querySelector('#closeSettings svg')"))throw Error('iconos de react-icons');
+await js("nativeCapture.click()");
+if(!await js("localStorage.nativeEngine==='on'"))throw Error('preferencia Rust');
+await js("nativeCapture.click()");
+await snap('settings');
+await js("modeTurbo.click()");await snap('turbo');if(!await js("localStorage.nativeEngine==='on'&&modeTurbo.getAttribute('aria-pressed')==='true'"))throw Error('tarjeta de Turbo');await js("modeCalm.click();goSettings('Net');net.focus();net.showPicker()");await sleep(400);await snap('desplegable');await js("net.blur();settings.focus()");await sleep(300);
+await js("port.value='8123';savePort.click()");await sleep(150);
+if(await js("savePort.dataset.state")!=='busy')throw Error('guardar: carga');
+await sleep(700);if(await js("savePort.dataset.state")!=='done')throw Error('guardar: check');await snap('guardado');
+await sleep(1300);if(await js("savePort.dataset.state||portFail"))throw Error('guardar: vuelve');
+await js("port.value='80';savePort.click()");await sleep(900);
+if(!await js("portInfo.className==='bad'&&!savePort.dataset.state"))throw Error('guardar: error');
+// Enlace personalizado: elegir, error, tarjeta con la web publicada y sin ella, y quitarlo
+if(!await js("!link.disabled&&!saveLink.hidden&&removeLink.hidden&&linkHost.textContent==='browscreen.app/'"))throw Error('enlace');
+await js("link.value='ocupado';saveLink.click()");await sleep(900);if(!await js("linkInfo.className==='bad'&&linkInfo.textContent.includes('no está disponible')"))throw Error('enlace ocupado');
+await js("link.value='sala';link.oninput();saveLink.click()");await sleep(700);if(await js("saveLink.dataset.state")!=='done')throw Error('enlace: check');
+await js("link.scrollIntoView({block:'center'})");await snap('enlace');
+await sleep(1500);if(!await js("linkInfo.className===''&&!removeLink.hidden&&linkAddress.textContent==='browscreen.app/sala'"))throw Error('enlace guardado');
+host='localhost:3000';await sleep(1300);if(!await js("linkAddress.hidden&&linkInfo.textContent.includes('publicada')"))throw Error('enlace sin web publicada');
+host='browscreen.app';await js("removeLink.click()");await sleep(2000);if(named||!await js("removeLink.hidden&&!link.value&&linkAddress.hidden"))throw Error('quitar enlace');named='sala';
+await js("port.oninput();goSettings('Help');helpLink.click()");await sleep(300);await snap('ayuda');
+granted=[];await sleep(1300);
+if(!await js("!port.disabled&&link.disabled&&saveLink.hidden&&linkAddress.hidden"))throw Error('enlace sin cuenta');
+await js("closeSettings.click()");granted=['link'];await sleep(1300);
+// Estados del panel con datos ficticios
+const fake=async(name,extra)=>{await js(`(async()=>{const x=await info();const f=Object.assign(x,${JSON.stringify(extra)});window.fakeData=f;window.fakeTimer?.();const tick=setInterval(()=>show(f),30);window.fakeTimer=()=>clearInterval(tick)})()`);await sleep(500);await snap(name)};
+await fake('pin',{enabled:true,url:'http://192.0.2.10:7421',pin:'482913',expires:234});
+// La lectura real de cada segundo puede pisar los datos ficticios durante un instante.
+{let ok=false;for(let n=0;n<5&&!ok;n++){ok=await js("pin.children.length===6&&pin.textContent==='482913'&&help.textContent==='PIN válido 3:54'&&art.offsetHeight===0&&approval.hidden");if(!ok){fs.appendFileSync(path.join(dir,"pin.txt"),n+" "+await js("JSON.stringify([pin.textContent,help.textContent,art.offsetHeight,approval.hidden,pair.dataset.face])")+"\n");await sleep(100)}}if(!ok)throw Error('tarjeta con PIN')}
+if(!await js("linkAddress.textContent==='browscreen.app/sala'&&linkAddress.offsetHeight>0&&address.offsetHeight>0&&view.scrollHeight<=view.clientHeight+1"))throw Error('enlace en la tarjeta '+await js("view.scrollHeight+'/'+view.clientHeight"));
+await js("settings.showModal()");
+await fake('solicitud',{enabled:true,owner:'192.0.2.10',pending:'x',pin:''});
+if(await js('settings.open'))throw Error('solicitud tapada por Ajustes');
+{let ok=false;for(let n=0;n<5&&!ok;n++){const v=await js("JSON.stringify([asker.textContent,pin.offsetHeight,qr.offsetHeight,allow.offsetHeight,view.scrollHeight-view.clientHeight])"),[who,p,q,h,over]=JSON.parse(v);ok=who==='192.0.2.10'&&!p&&!q&&h>40&&over<=1;if(!ok){fs.appendFileSync(path.join(dir,'solicitud.txt'),n+' '+v+'\n');await sleep(60)}}if(!ok)throw Error('la solicitud no cabe')}
+// Los botones responden solo con opacidad, con raton real, y nada se selecciona fuera de los campos
+// El panel refresca sus datos reales entre los ficticios: se congela mientras se mide.
+await js("window.keepShow=show;keepShow(fakeData);show=()=>{};0");
+{const seenBy=sel=>js("(()=>{const e=document.querySelector('"+sel+"'),c=getComputedStyle(e);return [c.opacity,c.transform,c.scale,c.backgroundColor,c.textDecorationLine].join('|')})()");
+ const move=async p=>{win.webContents.sendInputEvent({type:'mouseMove',...p});await sleep(80);await still()};
+ for(const sel of ['#deny','#allow','#go','#openSettings','#openCustom','#quality','.route[data-mode=tv]','.route[aria-pressed=true]']){
+  let p;const wait=async(spot,want)=>{let v;for(let i=0;i<15;i++){p=await spot();await move(p);v=(await seenBy(sel)).split('|');if(v[0]===want)break}return v};
+  const off=await wait(async()=>({x:5,y:300}),'1'),on=await wait(()=>at(sel),'0.8');
+  if(off[0]!=='1'||on[0]!=='0.8'||on.slice(1).join()!==off.slice(1).join()||on[1]!=='none')throw Error('hover '+sel+' '+off+' > '+on+' '+JSON.stringify(p)+await js('document.elementFromPoint('+p.x+','+p.y+')?.outerHTML.slice(0,80)+" "+document.querySelector("'+sel.replace(/"/g,'')+'").matches(":hover")'));
+  if(sel==='#deny')await snap('hover-rechazar');
+ }
+ await move({x:5,y:300});
+ const rules=await js("(()=>{const bad=[];const walk=l=>{for(const r of l){if(r.cssRules?.length)walk(r.cssRules);if(/:active/.test(r.selectorText)&&/scale/.test(r.cssText))bad.push(r.selectorText)}};for(const s of document.styleSheets)walk(s.cssRules);return bad})()");if(rules.length)throw Error('escala al pulsar '+rules);
+ const sel=await js("[...document.querySelectorAll('body *')].filter(e=>!e.matches('input,textarea,#linkAddress,#address,#pin,#pin *,#version,#whoMail,#proCode,#netAddress')&&getComputedStyle(e).userSelect!=='none').map(e=>e.id||e.tagName)");if(sel.length)throw Error('seleccionable '+sel)}
+await js("show=keepShow;0");
+await js("reported='Conectando…'");await fake('conectando',{enabled:true,owner:'192.0.2.10',pin:''});
+if(!await js("pairTitle.textContent==='Conectando…'&&live.hidden&&!revoke.hidden"))throw Error('conectando');
+await js("report('En directo');liveSince=Date.now()-761000;nFps.textContent=58;nQuality.textContent='1080p';nNet.textContent='4 ms'");
+const loops="document.getAnimations().filter(a=>a.effect.getTiming().iterations===Infinity&&a.effect.target.closest('#art .happy')).length";
+await fake('directo',{enabled:true,active:true,owner:'192.0.2.10',pin:'',chosen:'v',devices:[{id:'m',label:'Monitor 1',primary:true,x:0,y:0,width:1920,height:1080},{id:'v',label:'V',virtual:true,x:1920,y:0,width:1920,height:1080}]});
+if(!await js("pairTitle.textContent==='Tu pantalla está conectada'&&pairText.textContent.includes('a la derecha')&&/^En directo · 12:4\\d$/.test(liveText.textContent)&&live.offsetHeight===30&&!!document.querySelector('.nums').offsetHeight&&msg.classList.contains('hush')"))throw Error('en directo '+await js("liveText.textContent+pairText.textContent"));
+// La lectura real de cada segundo puede coincidir: se mira durante un segundo.
+const moves=async on=>{for(let i=0;i<10;i++){if(!!await js(loops)===on)return true;await sleep(100)}return false};
+await js("dispatchEvent(new Event('focus'))");if(!await moves(true))throw Error('mascota parada con foco');
+await js("dispatchEvent(new Event('blur'))");if(!await moves(false))throw Error('mascota en segundo plano');
+if(!await js("[[-1920,0,'izquierda'],[0,-1080,'arriba'],[0,1080,'abajo'],[1920,0,'derecha']].every(([x,y,w])=>{const d={virtual:true,x,y,width:1920,height:1080};return where({devices:[{primary:true,x:0,y:0,width:1920,height:1080},d]},d).includes(w)})"))throw Error('posición del monitor');
+if(!await js("view.scrollHeight<=view.clientHeight+1"))throw Error('en directo no cabe');
+await js('window.fakeTimer()');
+await js("report('Transmisión detenida')");await sleep(400);
+win.setSize(900,700);await sleep(500);if(!await js("view.scrollHeight<=view.clientHeight+1&&view.scrollWidth<=view.clientWidth"))throw Error('900x700 '+await js("view.scrollHeight+'/'+view.clientHeight"));await snap('medio');
+win.setSize(450,540);
+await sleep(450);
+if(!await js("document.documentElement.scrollWidth<=innerWidth"))throw Error('overflow');
+await snap('compact');
+if(!await js("view.scrollWidth<=view.clientWidth"))throw Error('overflow vista');
+await js("openCustom.click()");await sleep(500);await still();if(!await js("(()=>{const d=document.querySelector('#customize'),r=d.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=40&&r.bottom<=innerHeight&&d.scrollWidth<=d.clientWidth})()"))throw Error('Personalizar en pequeño');await snap('ventana-pequena');await js("document.querySelector('#customize .cardHead button').click()");await sleep(500);
+await js("openDeck.click()");await sleep(700);await still();if(!await js("(()=>{const d=document.querySelector('#deck'),r=d.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=40&&d.scrollWidth<=d.clientWidth})()"))throw Error('Botones en pequeño');await snap('botones-pequena');await js("document.querySelector('#deck .cardHead button').click()");await sleep(500);
+await js("openSettings.click()");await sleep(200);
+await js("document.getElementById('guide').click()");
+await sleep(450);if(!await js("!!document.querySelector('#welcome[open]')"))throw Error('tutorial desde Ajustes');
+await js("document.querySelector('.dismiss').click()");
+await sleep(300);
+await win.reload();await sleep(1200);
+if(!await js("!!document.getElementById('guide')&&!document.querySelector('#welcome')"))throw Error('welcome repeated');
+fs.writeFileSync(path.join(dir,'result.txt'),'UI PASS');
+hub.close();app.exit(0);return;

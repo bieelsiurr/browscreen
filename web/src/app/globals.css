@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+/* Altura suficiente para fijar una sección. useStops.ts usa el mismo valor. */
+@custom-variant tall (@media (min-height: 560px));
+
+/* Fondos oscuros de color, nunca negros, y el verde del logo para lo que se pulsa.
+   El color de cada página está en components/PageShell.tsx y el de cada muñeco, en features/toys/Intro.tsx. */
+@theme {
+  --color-noche: #1f0d5e;
+  --color-tinta: #062a2b;
+  --color-neon: #00fc96;
+  --color-suave: #dfe3f0;
+  /* Páginas privadas, con los colores de la aplicación. */
+  --color-menta: #a2e8c8;
+  --color-abeto: #10503e;
+  --color-panel: #171b1b;
+  --color-gris: #a9b5b2;
+  --font-sans: var(--font-letra), system-ui, sans-serif;
+}
+
+@layer base {
+  /* Toda la web va al 90%. Las medidas están en rem, así que la escala se cambia aquí. */
+  html { font-size: 90%; scroll-behavior: smooth; scroll-padding-top: 5.5rem; }
+  body { @apply bg-noche font-sans text-white antialiased; letter-spacing: -0.012em; overflow-x: clip; }
+  body:has([data-carbon]) { background: #101213; }
+  h1, h2 { @apply font-semibold text-balance; letter-spacing: -0.025em; line-height: 1.06; }
+  h3 { @apply font-semibold; letter-spacing: -0.02em; line-height: 1.2; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+}
+
+/* Lo que tapa la barra del navegador del móvil cuando está abierta. En PC, cero. */
+:root { --barra: calc(100lvh - 100svh); }
+/* Portada: las secciones miden siempre lo mismo, con la barra del móvil abierta o cerrada (lvh). Con dvh cambiaban todas a la vez y la página saltaba, más cuanto más abajo.
+   Cada una ocupa la pantalla y el scroll nunca se queda entre dos, salvo al pasar al pie. La rueda la lleva Pager.tsx. */
+@media (min-height: 560px) {
+  html:has([data-portada]) { scroll-padding-top: 0; scroll-snap-type: y mandatory; }
+  /* La última parada, en Footer.tsx, abarca la escena final y el pie: dentro de ella se baja con libertad sin apagar el encaje. */
+  html:has([data-portada]) [data-cierre] { display: block; top: calc(-1 * max(100lvh, 36rem)); }
+}
+
+@utility wrap { width: min(1760px, 100% - 2 * clamp(1.125rem, 3.6vw, 5rem)); margin-inline: auto; }
+@utility titular { font-size: clamp(2.375rem, min(4.1vw, 8svh), 4.75rem); font-weight: 600; line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance; @media (orientation: portrait) { font-size: clamp(2.375rem, 6.6vw, 4.5rem); } }
+@keyframes aparece { from { opacity: 0; } }
+/* Botones: nunca cambian de tamaño. Enlaces de texto: un verde suave al pasar. */
+@utility press { transition: opacity 0.15s, background-color 0.15s, color 0.15s; &:active { opacity: 0.8; } }
+/* Botón de solo icono, redondo y gris translúcido: idioma, cuenta y menú. */
+@utility redondo { display: grid; place-items: center; flex-shrink: 0; border-radius: 9999px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.1); transition: opacity 0.15s, background-color 0.15s; @media (hover: hover) { &:hover { background: rgb(255 255 255 / 0.2); } } &:active { opacity: 0.8; } }
+/* Dos curvas: la suave y la que rebota. */
+@utility gtransition { transition: all 0.3s cubic-bezier(0, 0.7, 0.4, 1); }
+@utility dtransition { transition: all 0.5s cubic-bezier(0.25, 1.42, 0.41, 1.2); }
+/* Campos de texto: casi negros, esquinas de 12 px y un contorno fino, que se aclara al pasar y al escribir.
+   Al menos 16 px de letra: con menos, el iPhone amplía la página al tocarlos. */
+@utility campo {
+  width: 100%; min-height: 3.25rem; padding: 0.5rem 1rem; border-radius: 12px; outline: 1px solid rgb(255 255 255 / 0.1); outline-offset: 0;
+  background: #0e1312; color: #fff; font-size: max(16px, 1.125rem); transition: all 0.3s cubic-bezier(0, 0.7, 0.4, 1);
+  &::placeholder { color: rgb(255 255 255 / 0.55); }
+  @media (hover: hover) { &:hover { outline-color: rgb(255 255 255 / 0.25); } }
+  &:focus { outline: 1px solid rgb(255 255 255 / 0.6); outline-offset: 0; }
+}
+@utility enlace { transition: opacity 0.15s, color 0.15s; @media (hover: hover) { &:hover { color: color-mix(in srgb, #fff 62%, var(--color-neon)); } } &:active { opacity: 0.8; } }
+
+/* Título al que lleva un índice: se subraya al pulsar y se apaga despacio al alejarse. Lo pone HelpNav. */
+@utility apartado { text-decoration: underline transparent 0.08em; text-underline-offset: 0.2em; transition: text-decoration-color 0.7s ease-out; &[data-elegido] { text-decoration-color: var(--color-neon); transition-duration: 0.2s; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}
+
+/* Cambio de página, en components/ui/Turn.tsx. */
+::view-transition { pointer-events: none; }
+::view-transition-group(.pagina) { animation: none; }
+::view-transition-old(.pagina) { animation: desaparece 0.16s ease-out both; }
+::view-transition-new(.pagina) { animation: aparece 0.3s ease-out 0.08s both, sube 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s both; }
+@keyframes desaparece { to { opacity: 0; } }
+@keyframes sube { from { transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+/* Con ratón, la barra de la página es la de components/ui/ScrollBar.tsx. */
+html[data-barra] { scrollbar-width: none; }
+html[data-barra]::-webkit-scrollbar { display: none; }
+/* Desde el primer momento: si se quita después de pintar, el motor de Safari la deja puesta. data-barra queda para navegadores sin `scripting`. */
+@media (pointer: fine) and (scripting: enabled) {
+  html:root { scrollbar-width: none; }
+  html:root::-webkit-scrollbar { display: none; }
+}
+/* Al seleccionar: verde de marca transparente. La letra conserva su color, que así se lee sobre cualquier fondo. Los dibujos no se tiñen. */
+::selection { background: rgb(0 252 150 / 0.3); }
+img::selection { background: transparent; }
+
+/* Barra de scroll fina, sin carril ni flechas. */
+::-webkit-scrollbar { width: 4px; height: 4px; background: transparent; }
+::-webkit-scrollbar-thumb { background: #c8c8c880; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: var(--color-neon); }
+/* Firefox no admite lo anterior. En Chrome, estas propiedades lo anularían. */
+@supports not selector(::-webkit-scrollbar) {
+  html { scrollbar-width: thin; scrollbar-color: #c8c8c880 transparent; }
+}

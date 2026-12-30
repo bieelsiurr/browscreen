@@ -1,0 +1,63 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "strict": true,
+    "noEmit": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ],
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    },
+    "allowJs": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    ".next-pruebas/app/types/**/*.ts",
+    ".next-pruebas/app/dev/types/**/*.ts",
+    ".next-pruebas/cuentas/types/**/*.ts",
+    ".next-pruebas/cuentas/dev/types/**/*.ts",
+    ".next-pruebas/licencias/types/**/*.ts",
+    ".next-pruebas/licencias/dev/types/**/*.ts",
+    ".next-pruebas/plan/types/**/*.ts",
+    ".next-pruebas/plan/dev/types/**/*.ts",
+    ".next-pruebas/despliegue/types/**/*.ts",
+    ".next-pruebas/despliegue/dev/types/**/*.ts",
+    ".next-pruebas/todo/types/**/*.ts",
+    ".next-pruebas/todo/dev/types/**/*.ts",
+    ".next-pruebas/correo/types/**/*.ts",
+    ".next-pruebas/correo/dev/types/**/*.ts",
+    ".next-pruebas/admin/types/**/*.ts",
+    ".next-pruebas/admin/dev/types/**/*.ts",
+    ".next-pruebas/publica/types/**/*.ts",
+    ".next-pruebas/publica/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next-pruebas"
+  ]
+}

@@ -1,0 +1,93 @@
+ const trace=s=>fs.appendFileSync(path.join(__dirname,'result.txt'),s+'\n');
+ await new Promise(r=>setTimeout(r,500));
+ const tv=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,autoplayPolicy:'no-user-gesture-required'}});
+ if(ip!=='127.0.0.1'||!hub.url.startsWith('http://127.0.0.1:'))throw Error('network');
+ await setNetwork('192.0.2.1').then(()=>{throw Error('network allowed')},()=>{});
+ trace(hub.url);
+ await tv.loadURL(hub.url);
+ await win.webContents.executeJavaScript(`
+  const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
+  setInterval(()=>{let g=canvas.getContext('2d');g.fillStyle='green';g.fillRect(0,0,1920,1080);g.fillStyle='white';g.fillText(String(performance.now()),50,50)},50);
+  navigator.mediaDevices.getDisplayMedia=async()=>{const st=canvas.captureStream(20);const silent=ctx.createMediaStreamDestination();st.addTrack(silent.stream.getAudioTracks()[0]);return st};
+  document.getElementById('go').disabled=false; document.getElementById('go').click();
+ `,true);
+ await new Promise(r=>setTimeout(r,800));
+ // Con el PC cargado, compartir tarda mas de 800 ms.
+ for(let i=0;i<80&&!hub.info().enabled;i++)await new Promise(r=>setTimeout(r,100));trace('enabled '+hub.info().enabled);
+ await tv.webContents.executeJavaScript('field.value="'+hub.info().pin+'";form.requestSubmit()');
+ await new Promise(r=>setTimeout(r,1800));
+ await win.webContents.executeJavaScript("if($('approval').hidden)throw Error('missing approval');$('deny').click()");
+ await new Promise(r=>setTimeout(r,1600));
+ if(hub.info().owner||hub.get('offer')||!await tv.webContents.executeJavaScript("!sid&&!c&&!field.disabled&&!form.hidden"))throw Error('rejection');
+ if(!await tv.webContents.executeJavaScript("document.getElementById('headline').textContent==='¡Rechazada!'"))throw Error('rejection state');
+ await tv.webContents.executeJavaScript("retry.click()");
+ trace('Rejection OK');
+ const cached=JSON.parse(await command('info',hub.url));
+ if('qr' in cached||JSON.parse(await command('info','')).qr!==hub.svg)throw Error('QR cache');
+ trace('QR cache OK · '+Buffer.byteLength(JSON.stringify(hub.svg))+' bytes');
+ for(let round=1;round<=2;round++){
+ if(round===2)await tv.webContents.executeJavaScript('retry.click()');
+ await tv.webContents.executeJavaScript('field.value="'+hub.info().pin+'";form.requestSubmit()');
+ await new Promise(r=>setTimeout(r,1800));
+ if(!hub.info().pending||hub.get('ready')||hub.get('offer'))throw Error('approval gate');
+ await win.webContents.executeJavaScript("if($('approval').hidden)throw Error('approval UI');$('allow').click()");
+ let previous=0,passed=false;
+ for(let i=0;i<18;i++){
+  await new Promise(r=>setTimeout(r,1000));
+  const result=await tv.webContents.executeJavaScript("({err:err.innerText,w:v.videoWidth,h:v.videoHeight,t:v.currentTime,a:v.srcObject?.getAudioTracks()[0]?.readyState,state:c?.connectionState,frames:v.getVideoPlaybackQuality().totalVideoFrames})");
+  trace(JSON.stringify(result));
+  if(previous>0&&result.t>previous&&result.w===1920&&result.h===1080&&result.frames>1&&result.a==='live'&&result.state==='connected'&&hub.audible()){passed=true;break}
+  previous=result.t
+ }
+ if(!passed)throw Error('WebRTC '+round);
+ if(round===1){
+  // La tarjeta de conexion sigue a la sesion real
+  await new Promise(r=>setTimeout(r,1500));
+  const card=await win.webContents.executeJavaScript("JSON.stringify([$('pair').dataset.face,$('pair').dataset.mood,+$('nFps').textContent>0,/^\\d+p$/.test($('nQuality').textContent),/^\\d+ ms$/.test($('nNet').textContent),!$('live').hidden,$('go').hidden])");
+  if(card!=='["on","happy",true,true,true,true,true]')throw Error('tarjeta en directo '+card);
+  for(const route of ['pc','tv','both']){
+   const enabled=await win.webContents.executeJavaScript("route('"+route+"').then(()=>audioOut.enabled)");
+   if(enabled!==(route!=='pc')||mode!==route)throw Error('audio route '+route);
+   if(!await win.webContents.executeJavaScript(route==='pc'?"ctx.state==='suspended'&&!delayNode":"ctx.state==='running'&&!!delayNode"))throw Error('audio processing '+route);
+  }
+  trace('Audio routing OK');
+  // Medidas para el registro: reales de la sesion y sin nada que no sea una cifra
+  for(let i=0;i<120&&samples.length<2;i++)await new Promise(r=>setTimeout(r,100));
+  const line=flushSamples();trace(line);
+  if(!/^medida \d+ s · estandar · 1080p · fps [1-9]\d* \(min \d+\) · fps decodificados [1-9]\d* \(min \d+\) · [\d.]+ Mb\/s · red \d+ ms \(max \d+\) · perdidos (-|-?\d+) · limite [\w -]+ · codificador [\w .()-]+ · sonido both · CPU app \d+ % · CPU PC (\d+|-) % · memoria [1-9]\d* MB$/.test(line)||samples.length)throw Error('medida '+line);
+  await sample('null');if(samples.length)throw Error('medida vacia');
+  await command('revoke');
+  // El receptor consulta el estado cada dos segundos. Esperar al aviso real.
+  for(let i=0;i<50;i++){
+   if(await tv.webContents.executeJavaScript("!sid&&!c&&!form.hidden"))break;
+   await new Promise(r=>setTimeout(r,100))
+  }
+  if(hub.audible()||hub.decodedFps()!==undefined||!await tv.webContents.executeJavaScript("!sid&&!c&&!form.hidden"))throw Error('revoke');
+  const waiting="$('pair').dataset.face==='wait'&&$('pin').children.length===6&&$('live').hidden";
+  for(let i=0;i<20&&!await win.webContents.executeJavaScript(waiting);i++)await new Promise(r=>setTimeout(r,100));
+  if(!await win.webContents.executeJavaScript(waiting))throw Error('tarjeta tras desvincular');
+ }
+ }
+ const assertStopped=async reason=>{
+  await new Promise(r=>setTimeout(r,600));
+  if(active||hub?.info().enabled||hub?.audible()||!await win.webContents.executeJavaScript("!stream&&!pc&&!ctx"))throw Error(reason);
+  trace(reason+' OK');
+ };
+ for(const event of ['lock-screen','suspend']){
+  powerMonitor.emit(event);
+  await assertStopped(event);
+  await win.webContents.executeJavaScript("document.getElementById('go').disabled=false; document.getElementById('go').click()",true);
+  await new Promise(r=>setTimeout(r,900));
+  if(!hub.info().enabled||hub.info().owner)throw Error('restart after '+event);
+ }
+ await win.webContents.executeJavaScript('stopAll()');
+ // Un PC sin salida de sonido comparte la imagen y lo dice.
+ await new Promise(r=>setTimeout(r,500));
+ await win.webContents.executeJavaScript("{const real=navigator.mediaDevices.enumerateDevices;navigator.mediaDevices.enumerateDevices=async()=>[];navigator.mediaDevices.getDisplayMedia=async o=>{navigator.mediaDevices.enumerateDevices=real;if(o.audio)throw Error('sonido');return canvas.captureStream(20)};$('go').disabled=false;$('go').click()}",true);
+ await new Promise(r=>setTimeout(r,900));
+ if(!hub.info().enabled||!await win.webContents.executeJavaScript("$('notice').textContent.length>10&&!!audioOut&&!!stream"))throw Error('sin salida de sonido');
+ trace('No audio device OK');
+ await win.webContents.executeJavaScript('stopAll()');
+ await new Promise(r=>setTimeout(r,500));
+ if(hub.info().enabled||hub.audible())throw Error('stop');
+ tv.destroy();hub.close();trace('PASS');app.exit(0);return;

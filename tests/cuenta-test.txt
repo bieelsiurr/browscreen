@@ -1,0 +1,49 @@
+// Activación real: license.js, cifrado de Windows y web de pruebas (ver cuenta-test.cjs). Solo se evita abrir el navegador.
+const errors=[];const sleep=ms=>new Promise(r=>setTimeout(r,ms));const conf=JSON.parse(process.env.CUENTA_TEST);
+const js=code=>win.webContents.executeJavaScript(code,true).catch(e=>{throw Error('en: '+code.slice(0,160)+' '+errors.join(' | ').slice(0,600))});
+const until=async(code,name,ms=20000)=>{for(const end=Date.now()+ms;Date.now()<end;await sleep(150))if(await js(code))return;throw Error(name+' · '+await js("document.getElementById('linkInfo')?.textContent||''"))};
+win.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});
+const file=path.join(conf.data,'licencia.bin'),make=()=>require('./license').create({config:{url:conf.url,publicKey:conf.publicKey},file,vault:safeStorage,name:'PC de prueba',address:()=>'192.168.1.50:7123',log});
+license=make();await license.load();setInterval(()=>license.tick(),500);
+shell.openExternal=async url=>{fs.writeFileSync(path.join(conf.data,'abrir.txt'),url)};
+await js("localStorage.clear();localStorage.lang='en';localStorage.welcomeV2='done'");await win.reload();await sleep(1200);
+// Sin cuenta todo está abierto salvo el enlace. Se entra desde Ajustes
+await until("!port.disabled&&link.disabled",'panel sin cuenta');await js("openSettings.click();tabAccount.click()");await until("!proGo.hidden&&!proGo.disabled",'iniciar sesión');await js("proGo.click()");
+await until("/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(proCode.textContent)",'código');
+if(!new RegExp('^'+conf.url+'/en/activar\\?codigo='+await js("proCode.textContent")+'$').test(fs.readFileSync(path.join(conf.data,'abrir.txt'),'utf8')))throw Error('dirección que abre');
+if(license.can('link'))throw Error('enlace antes de confirmar');
+await until("!link.disabled&&proCode.hidden",'activación',25000);if(!license.can('link'))throw Error('derecho');await js("closeSettings.click()");await sleep(400);
+// Mantener la prueba de migración mientras exista la API antigua.
+if(typeof safeStorage.encryptString==="function"){const old=file+'.antigua',text=(await safeStorage.decryptStringAsync(fs.readFileSync(file))).result;fs.writeFileSync(old,safeStorage.encryptString(text));
+ const l=require('./license').create({config:{url:conf.url,publicKey:conf.publicKey},file:old,vault:safeStorage,name:'PC de prueba'});await l.load();if(!l.can('link'))throw Error('licencia antigua');
+ if((await safeStorage.decryptStringAsync(fs.readFileSync(old))).result!==text)throw Error('licencia antigua cambiada')}
+// Esperar también a que la web local termine de renderizar la confirmación.
+// Con un procesador lógico, esa compilación puede agotar el plazo de la siguiente petición.
+for(let i=0;i<300&&!fs.existsSync(path.join(conf.data,'activado.txt'));i++)await sleep(100);
+if(!fs.existsSync(path.join(conf.data,'activado.txt')))throw Error('confirmación web pendiente');
+// Enlace personalizado contra la web real. La redirección no se sigue
+await js("openSettings.click()");await until("!link.disabled",'enlace');await js("link.value='Salon-Prueba';saveLink.click()");await until("!removeLink.hidden&&link.value==='salon-prueba'",'guardar enlace');
+const goes=async()=>new Promise((r,j)=>require('node:http').get(conf.url+'/salon-prueba',x=>{x.resume();r(x.headers.location)}).on('error',j));
+if(await goes()!=='http://192.168.1.50:7123/')throw Error('el enlace lleva a '+await goes());
+await until("!saveLink.dataset.state",'botón libre');await js("link.value='help';saveLink.click()");await until("linkInfo.textContent==='That name is not available. Try another one.'",'nombre reservado');await sleep(300);await js("closeSettings.click()");await sleep(400);
+// Guardada y cifrada, se recupera al abrir de nuevo
+if(/device|secret|token/.test(fs.readFileSync(file).toString('latin1')))throw Error('licencia sin cifrar');
+license=make();await license.load();if(!license.can('link')||license.info().link!=='salon-prueba')throw Error('no se conserva al reabrir');
+await js("openCustom.click()");await until("!newProfile.disabled",'escenas');
+const bin="document.querySelector('#customize [aria-label=\"Delete scene\"]')",count=await js("JSON.parse(localStorage.profilesV1).list.length");
+await js(bin+".click()");await until(bin+".textContent==='Confirm'",'confirmar escena');
+await js("document.querySelector('#customize .cardHead button').click()");await sleep(500);await js("openCustom.click()");await until("!!"+bin+"&&"+bin+".textContent===''",'la escena se queda a un clic de borrarse',2500);
+if(await js("JSON.parse(localStorage.profilesV1).list.length")!==count)throw Error('escena borrada');
+await js("document.querySelector('#customize .cardHead button').click()");await sleep(300);
+// La cuenta de verdad en Ajustes, y el resto se abre en la web
+await js("openSettings.click()");await until("whoMail.textContent==='app@browscreen.test'&&pcs.querySelectorAll('li:not(.free)').length===1",'cuenta en Ajustes');
+await js("accountName.value='Prueba';saveName.click()");await until("nameMsg.textContent==='Saved'&&!saveName.dataset.state",'guardar el nombre');if(license.info().account.name!=='Prueba')throw Error('nombre en la cuenta');
+fs.unlinkSync(path.join(conf.data,'abrir.txt'));await js("accountWeb.click()");for(let i=0;i<50&&!fs.existsSync(path.join(conf.data,'abrir.txt'));i++)await sleep(100);
+if(fs.readFileSync(path.join(conf.data,'abrir.txt'),'utf8')!==conf.url+'/en/cuenta')throw Error('gestionar la cuenta en la web');await js("closeSettings.click()");await sleep(400);
+// Quitar desde Ajustes. Si se cierra a medias, la confirmación no se queda puesta
+await js("openSettings.click();proRemove.click()");await until("proRemove.textContent==='Confirm'",'confirmar');
+await js("closeSettings.click();openSettings.click()");await until("proRemove.textContent==='Sign out on this PC'",'la confirmación se queda puesta',2500);
+await js("proRemove.click()");await sleep(200);await js("proRemove.click()");
+await until("!proGo.hidden&&link.disabled&&!port.disabled",'cerrar sesión');if(license.can('link'))throw Error('sigue el enlace');if((await goes()).includes('192.168'))throw Error('el enlace sigue tras quitar el PC');
+if(errors.length)throw Error('consola '+errors.join(' | '));
+fs.writeFileSync(path.join(dir,'result.txt'),'CUENTA PASS');hub.close();app.exit(0);return;

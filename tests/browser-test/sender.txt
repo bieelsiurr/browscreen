@@ -1,0 +1,34 @@
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function waitFor(fn,timeout){
+ const end=Date.now()+timeout;
+ while(Date.now()<end){if(await fn())return;await sleep(100)}
+ throw Error('timeout '+fn);
+}
+await waitFor(()=>hub.info().enabled,4000);
+for(const engine of process.env.TEST_ENGINES.split(',')){
+ const child=spawn(process.env.TEST_NODE,[path.resolve(dir,'../../browser-test/receiver.cjs')],{windowsHide:true,stdio:['pipe','pipe','pipe'],timeout:45000});
+ let output='';
+ await win.webContents.executeJavaScript("$('quality').value='1080-60';$('quality').onchange()");
+ child.stdout.on('data',d=>{
+  output+=d;
+  if(output.includes('"height":1080')&&!output.includes('"height":720')){
+   win.webContents.executeJavaScript("$('quality').value='720-30';$('quality').onchange()").catch(e=>trace(e.message));
+  }
+ });
+ child.stderr.on('data',d=>trace(d.toString()));
+ const exit=new Promise(resolve=>child.on('close',code=>resolve({code})));
+ child.stdin.end(JSON.stringify({engine,url:hub.url,pin:hub.info().pin}));
+ const early=await Promise.race([exit,waitFor(()=>win.webContents.executeJavaScript("!$('approval').hidden"),36000)]);
+ if(early||!hub.info().pending)throw Error(engine+' pair');
+ await win.webContents.executeJavaScript("$('allow').click()");
+ const result=await exit;
+ if(result.code!==0)throw Error(engine+' receiver failed');
+ trace(output.trim());
+ const start=Date.now();
+ await waitFor(()=>!hub.info().owner,3000);
+ trace(engine+' released after browser exit check');
+}
+await win.webContents.executeJavaScript('stopAll()');
+await sleep(500);
+if(hub.info().enabled)throw Error('stop');
+hub.close();trace('PASS');app.exit(0);return;

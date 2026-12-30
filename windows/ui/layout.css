@@ -1,0 +1,173 @@
+/* Distribucion del panel desde 0.3.2. Se carga la ultima. */
+html,body{height:100%;overflow:hidden}
+body{background:radial-gradient(ellipse at 86% 0%,#13372e94,transparent 56%),#101213}
+#titlebar{background:none;color:#7e8a86}
+#view{position:fixed;top:32px;left:0;right:0;bottom:0;overflow:auto;display:flex}
+main{width:min(1180px,94vw);margin:auto;padding:36px 0;flex:none}
+@media(max-height:759px){main{padding-block:26px}}
+/* El coreano solo parte la línea entre palabras. */
+:lang(ko){word-break:keep-all;overflow-wrap:break-word}
+header{display:flex;align-items:center;gap:11px;margin:0 0 22px;position:static}
+header h1{font-size:23px;white-space:nowrap}header .grow{flex:1}
+header button{min-height:36px;font-size:13px;font-weight:550;border-radius:10px}
+header button{display:flex;align-items:center;gap:8px;background:#ffffff0a;border-color:var(--hair);padding:0 13px}header button svg{width:16px;height:16px}#openDeck,#openCustom,#openSettings{border-radius:18px;padding:0 15px}
+.card{background:linear-gradient(125deg,#ffffff06,transparent),#1b1e20e8;border:1px solid var(--hair);border-radius:22px;padding:18px 20px;margin:0;min-width:0}
+#sourceBox,.pair{margin:0;padding:18px 20px;border-radius:22px}
+.card h2,.drawer h2{font-size:16px;font-weight:600;letter-spacing:-.03em;margin:0}
+.cardHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.cols{display:grid;grid-template-columns:1fr;gap:16px}.left{display:grid;gap:16px;min-width:0;align-content:start}
+#tools{margin:0;gap:14px;flex-wrap:nowrap}#tools button{white-space:nowrap}
+#tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.tile:only-child{align-items:center}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:14px 15px 12px;border-radius:18px;background:#ffffff09;border:2px solid transparent;min-height:0;font-weight:550;font-size:14px;position:relative;min-width:0}
+.tile span{color:var(--muted);font-size:12px;font-weight:450}.tile b{font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile i{display:block;width:min(118px,80%);margin:0 auto 12px}.tile .screen{transition:fill .18s}.tile[aria-pressed=true] .screen{fill:#00fc96}
+.tile[aria-pressed=true]{background:#10503e;border-color:var(--mint)}.tile[aria-pressed=true] span{color:#b9dccd}
+.tile:disabled{opacity:1;cursor:default}.tile:disabled:not([aria-pressed=true]){opacity:.4}
+#driver{margin-top:10px;width:100%;min-height:40px;font-size:13px;border-style:dashed;background:none;color:var(--mint)}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}
+#go,#stop{height:58px;min-height:58px;font-size:18px;font-weight:650;gap:10px;border-radius:17px;order:0;flex:1 1 220px}#goIcon svg{width:20px;height:20px}#stopIcon svg{width:15px;height:15px}
+#stop{background:#ffcec8;color:#4a1710;border:0}#stopIcon svg{fill:currentColor}
+#quality{flex:0 1 180px;height:58px;border-radius:17px;order:0;padding:0 18px;font-size:14px;font-weight:600;background:#ffffff0c;border-color:transparent}
+#sourceBox .nativeChoice{margin:0 0 0 4px;letter-spacing:-.01em}
+#msg:not(.hush){margin-top:14px;color:#ffcca7}#msg:before{background:#ffcca7}
+.routes{gap:12px;margin-top:14px}.route{flex-direction:row;height:54px;aspect-ratio:auto;border:2px solid transparent;border-radius:16px;gap:10px;background:#ffffff09;font-size:15px;font-weight:600}.route svg{width:20px;height:20px;stroke-width:2}
+.route[aria-pressed=true]{background:#10503e;border-color:var(--mint);color:#f5f6f6}.route[aria-pressed=true]:after{display:none}
+/* Una sola línea debajo, con la misma altura en los tres modos */
+.under{margin-top:12px;min-height:32px;display:flex;align-items:center}.under p{margin:0;color:var(--muted);font-size:13.5px}.under p:empty{display:none}
+#sync{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:0;background:none;border:0;box-shadow:none;border-radius:0}#sync label{font-size:13.5px;font-weight:500;color:var(--muted)}
+#sync button{width:32px;min-height:32px;font-size:17px;border-radius:9px;background:#ffffff0c;border-color:transparent}.msBox{display:flex;align-items:center;flex:none;height:34px;padding:0 11px;border-radius:12px;background:#0e1312;outline:1px solid #ffffff1a;transition:all .3s cubic-bezier(0,.7,.4,1);cursor:text}.msBox:hover{outline-color:#ffffff40}.msBox:focus-within{outline-color:#ffffff99}#ms{width:32px;padding:0;border:0;outline:none!important;background:none;color:#f5f6f6;font:600 13.5px Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right}.msBox span{margin-left:4px;color:var(--muted);font-size:13px}#delay{appearance:none;height:20px;background:none;margin:0}#delay::-webkit-slider-runnable-track{height:4px;border-radius:3px;background:linear-gradient(90deg,var(--mint) var(--v,0%),#ffffff1f var(--v,0%))}#delay::-webkit-slider-thumb{appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:#fff}
+.pair{display:flex;flex-direction:column;align-items:center;text-align:center;gap:0}.pair{justify-content:center}
+/* Tarjeta de conexión. data-face dice qué se ve y data-mood, la cara. */
+.pair{min-height:528px}.pair>*{flex:none}
+.pair h2{font-size:25px;font-weight:650;letter-spacing:-.045em;line-height:1.15;text-wrap:balance}.pair .lead{margin:8px 0 0;color:var(--muted);font-size:14.5px;max-width:300px;text-wrap:balance}
+#art{width:226px;margin-bottom:22px}.pair:not([data-mood=sleep]) .device.sleep,.pair:not([data-mood=look]) .device.look,.pair:not([data-mood=happy]) .device.happy{display:none}
+#qr{margin:16px 0 6px}#qr svg{width:186px;height:186px;border-radius:18px;padding:9px}
+#address{font-size:18px;font-weight:600;margin-top:4px}#linkAddress:not([hidden]){display:block;color:#a2e8c8;font-size:19px;font-weight:650;letter-spacing:-.03em;overflow-wrap:anywhere;margin-top:4px}#linkAddress:not([hidden])+#address{font-size:13px;font-weight:500;color:var(--muted);margin-top:2px}.where{width:100%}.where small{font-size:13px;color:var(--muted)}
+.pair[data-face=idle] .where:not(:has([hidden])){margin-top:26px;padding-top:18px;border-top:1px solid #ffffff12}
+.pinBox{width:100%;margin-top:18px}#pin{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;letter-spacing:0;margin:0}#pin b{height:62px;border-radius:14px;background:#0c0f0f;display:grid;place-items:center;font-size:32px;line-height:1;font-weight:650;color:#f5f6f6}
+#pinTime{height:4px;border-radius:3px;margin:14px 0 10px;background:#ffffff1c;overflow:hidden}#pinTime i{display:block;height:100%;border-radius:3px;background:var(--mint);transform-origin:left;transition:transform 1s linear}#help{font-size:13px;font-variant-numeric:tabular-nums}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;margin-top:22px}.nums div{background:#0c0f0f;border-radius:14px;padding:11px 4px}.nums b{display:block;font-size:18px;line-height:1.3;font-weight:650;font-variant-numeric:tabular-nums}.nums small{color:var(--muted);font-size:12px}
+.pair #revoke{margin-top:14px;width:100%;min-height:46px;border-radius:13px;background:#ffffff0f;color:#f5f6f6;font-size:14px;font-weight:600}
+.pair:not([data-face=wait]) :is(#qr,.pinBox),.pair[data-face=wait] :is(#art,#addressLabel),.pair:not([data-face=on]) .nums,.pair:is([data-face=on],[data-face=ask]) .where,.pair[data-face=ask] :is(#pairTitle,#pairText){display:none!important}
+#approval:not([hidden]){width:100%;margin:0}#approval strong{display:block;font-size:25px;font-weight:650;letter-spacing:-.045em;line-height:1.15;text-wrap:balance}#approval b{display:block;margin-top:8px;color:var(--mint);font-size:16px}#approval small{color:var(--muted);font-size:14px;margin-top:2px}
+#approval .row{margin-top:24px;gap:10px;flex-wrap:nowrap}#approval .row button{flex:1;margin:0;min-height:54px;border-radius:16px;font-size:16px;font-weight:650}#deny{background:#ffffff12;border-color:transparent}
+@media(min-width:900px) and (min-height:760px){.pair{min-height:592px}.tile{padding:20px 18px 16px}.tile i{width:min(140px,84%);margin-bottom:16px}.route{height:58px}.cardHead,.left .routes{margin-bottom:0}.left #tiles{margin-top:18px}.left .routes{margin-top:18px}.under{margin-top:14px}#art{width:250px}#qr svg{width:204px;height:204px}}
+/* En directo */
+#live{display:flex;align-items:center;gap:9px;height:30px;padding:0 12px;border:0;border-radius:15px;background:#10503e;color:var(--mint);font-size:13px;font-weight:600;white-space:nowrap}#live span{all:unset;font-variant-numeric:tabular-nums}#live i{width:8px;height:8px;border-radius:50%;background:#00fc96}
+/* Ayuda flotante */
+[data-tip]:not(select){cursor:help;outline-offset:4px;border-radius:4px;text-decoration:underline dotted transparent;text-underline-offset:4px;transition:text-decoration-color .16s}[data-tip]:not(select):is(:hover,[aria-describedby]){text-decoration-color:#a2e8c899}
+html:not(.keys) [data-tip]:focus{outline:none}html.keys [data-tip]:focus-visible{outline:2px solid #82dbb5}
+h2[data-tip],h3[data-tip]{width:fit-content}header .drawer span[data-tip]{padding:0;background:none;color:inherit;font:inherit}
+#tip{position:fixed;inset:auto;margin:0;width:max-content;max-width:min(290px,calc(100vw - 24px));padding:12px 14px 11px;border:1px solid #ffffff1f;border-radius:14px;background:#252b2a;color:#e7ecea;font:450 13px/1.5 Inter,sans-serif;letter-spacing:-.005em;text-align:left;box-shadow:0 14px 34px #0008;opacity:0;transform:translateY(-3px);transition:opacity .13s,transform .13s}
+#tip:popover-open{opacity:1;transform:none}@starting-style{#tip:popover-open{opacity:0;transform:translateY(-3px)}}
+#tipText{display:block}#tip .link{display:block;margin-top:7px;min-height:0;padding:0;font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap}
+#version{margin-top:14px!important}
+/* Ajustes y Personalizar: ventana centrada con la app desenfocada detrás. Queda por debajo de los botones de Windows. */
+/* Ajustes, Personalizar y Botones miden siempre lo mismo. */
+.drawer{position:fixed;inset:0;margin:auto;height:min(660px,calc(100vh - 88px));max-height:none;width:min(1180px,calc(100vw - 24px));border:1px solid #d6ffe324;border-radius:26px;padding:0 26px 26px;background:#171b1b;overflow:auto;opacity:0;transform:translateY(14px) scale(.96);transition:opacity .3s cubic-bezier(.2,.8,.2,1),transform .3s cubic-bezier(.2,.8,.2,1),overlay .3s allow-discrete,display .3s allow-discrete}
+.drawer[open]{opacity:1;transform:none}
+.drawer::backdrop{background:#0309088c;backdrop-filter:blur(18px) saturate(.85);opacity:0;transition:opacity .3s cubic-bezier(.2,.8,.2,1),overlay .3s allow-discrete,display .3s allow-discrete}
+.drawer[open]::backdrop{opacity:1}
+.drawer:not([open]),.drawer:not([open])::backdrop{pointer-events:none}
+@starting-style{.drawer[open]{opacity:0;transform:translateY(14px) scale(.96)}.drawer[open]::backdrop{opacity:0}}
+/* Con el fondo quieto no hay que volver a desenfocarlo en cada cuadro. */
+body:has(.drawer[open]) #view *{animation-play-state:paused!important}
+@media(min-width:900px){.drawer{width:min(1180px,calc(100vw - 48px));padding:0 32px 30px}.setCols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start}}
+@media(max-width:899px){.setCols>div+div{border-top:1px solid #ffffff12;margin-top:20px;padding-top:20px}}
+.drawer section+section{border-top:1px solid #ffffff12;margin-top:20px;padding-top:20px}
+.drawer h3{font-size:14px;margin:0 0 9px;font-weight:600}.drawer p{color:var(--muted);font-size:13px;margin:0 0 10px;line-height:1.55}.drawer small{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
+.drawer .cardHead button{min-height:34px;width:34px;padding:0;border-radius:50%;background:#ffffff0d;font-size:13px}
+.drawer section>button,.drawer .row button{min-height:38px;font-size:13px}
+#portForm{gap:8px;flex-wrap:nowrap}#port{width:92px;min-height:38px;border-radius:10px;background:#0f1212;border:1px solid #ffffff1c;color:#f5f6f6;font:600 15px Inter,sans-serif;padding:0 12px;font-variant-numeric:tabular-nums}#port:disabled{opacity:.5}
+#linkForm{gap:8px;flex-wrap:nowrap}.linkBox{display:flex;align-items:center;flex:1;min-width:0;height:38px;border-radius:10px;background:#0f1212;border:1px solid #ffffff1c;padding:0 12px;font-size:14px;cursor:text}.linkBox:has(:disabled){opacity:.5}.linkBox:focus-within{outline:2px solid #82dbb5;outline-offset:2px}#linkHost{color:var(--muted);white-space:nowrap}#link{flex:1;min-width:0;height:100%;border:0;background:none;color:#f5f6f6;font:600 14px Inter,sans-serif;padding:0;outline:none}#removeLink{margin-top:8px}
+.drawer .custom{overflow:visible;font-size:14px}.drawer .styles button{flex:1 1 40%}
+input:focus-visible,.tile:focus-visible{outline:2px solid #82dbb5;outline-offset:2px}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);align-items:stretch}}
+@media(max-width:620px){header{flex-wrap:wrap}header .grow{display:none}header{gap:8px}header h1{flex:1;font-size:20px;gap:8px}header button{padding:0 10px}#live{order:1;margin-right:40%}#tools #display{display:none}.route{font-size:13px}}
+header .grow{background:none;padding:0}
+.drawer #guide{margin:0;display:inline-flex}
+.drawer h3 label{margin:0}
+.drawer .preview{border:1px solid #ffffff14}
+@media(min-width:900px){
+ .card,#sourceBox,.pair{padding:22px 24px}
+ .cols{gap:18px}.left{gap:18px;grid-template-rows:auto 1fr}
+ .actions{margin-top:16px}
+}
+.drawer .cardHead button{display:grid;place-items:center}
+.drawer .deskToggle{margin:0 0 8px;font-size:14px}#engineState:empty{display:none}#hint{display:block;margin-top:6px;padding-left:20px}
+
+/* Seleccion y foco */
+/* No se selecciona nada, salvo lo que sirve copiar: con un clic se coge entero. */
+body,dialog,[popover]{user-select:none}input,textarea{user-select:text}:is(#address,#linkAddress,#netAddress,#pin,#proCode){user-select:all;cursor:text}:is(#whoMail,#version){user-select:text;cursor:text}
+html:not(.keys) :is(button,select,input,summary):focus-visible{outline:none}
+.drawer input:not([type=checkbox]):focus{border-color:#a2e8c866}
+/* Desplegables: la lista abierta usa el mismo estilo que el control */
+select,::picker(select){appearance:base-select}
+select{display:inline-flex;align-items:center;white-space:nowrap;text-align:left}
+select::picker-icon{content:"";flex:none;width:16px;height:16px;margin:0 -2px 0 auto;background:#a9b5b2;mask:__CHEVRON__ center/contain no-repeat;transition:transform .24s}
+select:open::picker-icon{transform:rotate(180deg)}
+::picker(select){margin:6px 0;padding:6px;border:1px solid #ffffff1a;border-radius:15px;background:#1d2322;color:#f5f6f6;box-shadow:0 18px 44px #0009;min-width:anchor-size(width);opacity:0;transform:translateY(-5px);transition:opacity .24s,transform .24s,overlay .24s allow-discrete,display .24s allow-discrete}
+select:open::picker(select){opacity:1;transform:none}
+@starting-style{select:open::picker(select){opacity:0;transform:translateY(-5px)}}
+option{display:flex;align-items:center;gap:14px;min-height:36px;padding:0 11px;border-radius:10px;font:500 13px Inter,sans-serif;cursor:pointer;outline:none;transition:background .12s}
+option+option{margin-top:2px}option:hover,option:focus{background:#ffffff12}option:checked{background:#10503e;color:var(--mint);font-weight:600}
+option::checkmark{content:"";order:1;flex:none;width:10px;height:5px;margin:-3px 1px 0 auto;border:solid;border-width:0 0 1.75px 1.75px;transform:rotate(-45deg)}
+/* Guardar */
+.save{position:relative;width:92px;padding:0;flex:none}.save>*{transition:opacity .16s}
+.save i{position:absolute;left:50%;top:50%;opacity:0}
+.save .spin{width:16px;height:16px;margin:-8px;border:2px solid #ffffff2e;border-top-color:var(--mint);border-radius:50%}
+.save .tick{width:13px;height:7px;margin:-6px 0 0 -6px;border:solid var(--mint);border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.save[data-state] .label{opacity:0}.save[data-state=busy] .spin{opacity:1;animation:spin .7s linear infinite}.save[data-state=done] .tick{opacity:1}
+.save[data-state=done]{background:#10503e;border-color:#a2e8c844}@keyframes spin{to{transform:rotate(1turn)}}
+.hush{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#portInfo.bad{color:#ffcca7}
+.helpRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.link svg{vertical-align:-.15em}.link{background:none;border:0;padding:0 2px;color:var(--mint);font-weight:550}.helpRow button{min-height:38px;font-size:13px}
+/* Personalizar */
+.custom>.pbar{padding-top:0;margin-bottom:10px}.drawer .custom>.deskToggle{margin:20px 0 12px;padding-top:20px;border-top:1px solid #ffffff12}
+.drawer .cardHead{position:sticky;top:0;z-index:3;margin:0 -26px 6px;padding:20px 26px 14px;background:#171b1b}@media(min-width:900px){.drawer .cardHead{margin:0 -32px 8px;padding:22px 32px 14px}}.drawer #net{margin-top:0}.drawer .custom>p{margin:16px 0 0}
+.logo{display:block;width:40px;height:40px}header h1{gap:11px}.logoFloat{background:none;border:0;border-radius:18px;width:84px;height:84px;margin:-42px 0 0 -42px}.logoFloat .logo{width:84px;height:84px;border-radius:18px}
+/* Cuenta */
+#proCode{font:700 30px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.02em;color:var(--mint);margin:4px 0 12px}#proMsg:empty{display:none}#proGo:not([hidden]){background:var(--mint);color:#0c1a15;border-color:transparent}
+#proBox .row{justify-content:flex-start;gap:8px}#who{margin:0 0 6px;font-size:14px;overflow-wrap:anywhere}#accountMore{margin-top:18px}#nameForm label{display:block;font-size:13px;font-weight:600;margin:0 0 7px}#nameForm .row{flex-wrap:nowrap}#accountName{flex:1;min-width:0;height:38px;border-radius:10px;background:#0f1212;border:1px solid #ffffff1c;color:#f5f6f6;font:inherit;font-size:14px;padding:0 12px}#nameForm .save{flex:none}#proBox h4{font-size:13px;font-weight:600;margin:18px 0 4px}#pcs{list-style:none;padding:0}#proBox #proRemove{margin-top:14px}#proBox #proRemove[hidden]{display:none}.drawer #accountWeb{display:block;min-height:0;padding:0;font-size:13px}.locked .link{font-size:inherit;min-height:0}.deskToggle input:disabled,.styles button:disabled{opacity:.45;cursor:default}option:disabled{opacity:.45;cursor:default}
+
+/* Firma al pie. En el panel ocupa el margen inferior de main, sin sumar altura. */
+.foot{display:flex;justify-content:center;gap:28px;height:20px;margin:14px 0 -34px;flex:none}.powered,.powered:active{display:block;width:auto;height:20px;min-height:0;margin:0;padding:0 9px;border:0;border-radius:6px;background:none;box-shadow:none;color:#7d8984;font:500 11px/20px Inter,sans-serif;letter-spacing:0}.powered:hover:not(:disabled){background:#101010;color:#98a49f;opacity:1!important}.powered:active:not(:disabled){background:#1b2221;color:#a2e8c8;opacity:.6!important}
+
+#problemForm label{display:block;font-size:13px;font-weight:600;margin:14px 0 7px}
+#problemForm textarea,#problemMail{display:block;width:100%;box-sizing:border-box;border-radius:10px;background:#0f1212;border:1px solid #ffffff1c;color:#f5f6f6;font:inherit;font-size:14px}
+#problemForm textarea{padding:10px 12px;resize:vertical}#problemMail{height:38px;padding:0 12px}#problemForm #details{font-size:12px;line-height:1.5}
+#tech{margin:12px 0}#tech summary{display:flex;align-items:center;min-height:32px;width:fit-content;color:var(--mint);font-size:13px;font-weight:550;cursor:pointer}#tech p{margin:4px 0 10px}
+#problem{margin:12px 0}
+#newRelease{margin:0 0 16px;min-height:40px;padding:0 18px;border-radius:20px;border:0;background:#a2e8c8;color:#0b3025;font-weight:650}
+/* Campos como los de la web: el fondo oscuro de la app, esquinas de 12 px y un contorno fino que se aclara al pasar y al escribir. */
+:is(#accountName,#port,#problemMail,#problemForm textarea,#details,.linkBox,.wFind,.profiles input:not([type=checkbox],[type=range],[type=color],[type=file])){border:0;border-radius:12px;background:#0e1312;color:#fff;font-weight:500;padding:0 12px;outline:1px solid #ffffff1a;outline-offset:0;box-shadow:none;transition:all .3s cubic-bezier(0,.7,.4,1)}
+:is(#problemForm textarea,#details){padding:10px 12px;resize:none}
+:is(#accountName,#port,#problemMail,#problemForm textarea,#details,.linkBox,.wFind,.profiles input:not([type=checkbox],[type=range],[type=color],[type=file]))::placeholder{color:#ffffff8c}
+@media(hover:hover){:is(#accountName,#port,#problemMail,#problemForm textarea,#details,.linkBox,.wFind,.profiles input:not([type=checkbox],[type=range],[type=color],[type=file])):hover:not(:focus,:focus-within,:has(:disabled),:disabled){outline-color:#ffffff40}}
+:is(#accountName,#port,#problemMail,#problemForm textarea,#details,.linkBox,.wFind,.profiles input:not([type=checkbox],[type=range],[type=color],[type=file])):is(:focus,:focus-within){outline:1px solid #ffffff99;outline-offset:0}
+:is(.linkBox,.wFind) input{color:inherit!important;font-weight:inherit;outline:none!important}
+@media(forced-colors:active){
+ html.keys :is(button,input,select,textarea,[tabindex]):focus-visible{outline:3px solid Highlight!important;outline-offset:2px}
+ button,select,.tile{border:1px solid ButtonText!important}
+ [aria-pressed=true],[aria-selected=true]{border:3px solid Highlight!important}
+ input[type=checkbox]{appearance:auto!important;background:none!important}
+ input[type=checkbox]::before{display:none!important}
+}
+/* Permiso del cortafuegos y Chromecast, en la tarjeta de conexión. */
+#wall:not([hidden]){width:100%;margin-top:18px;padding:14px 16px;border-radius:16px;background:#ffffff0b;display:grid;gap:4px;text-align:center}#wall strong{font-size:15px;font-weight:650;letter-spacing:-.02em}#wall small{color:var(--muted);font-size:13px;margin:0;text-wrap:balance}#wallGo{margin:8px 0 0;min-height:40px;border-radius:12px;background:var(--mint);border-color:transparent;color:#0d1a14;font-size:14px;font-weight:650}
+#castOpen:not([hidden]){margin-top:14px;font-size:13px}#castBox:not([hidden]){width:100%;display:grid;gap:12px;justify-items:center;margin-top:18px}#castList{width:100%;display:grid;gap:8px}#castList button:not(.link){margin:0;min-height:56px;border-radius:14px;padding:8px 16px;display:grid;gap:2px;text-align:left;background:#ffffff0f;border-color:transparent}#castList b{font-size:15px;font-weight:600;overflow-wrap:anywhere}#castList small{margin:0;color:var(--muted);font-size:12.5px}#castList small:empty{display:none}#castMsg{margin:0;color:var(--muted);font-size:14px;max-width:300px;text-wrap:balance}#castMsg:empty{display:none}
+.pair.casting :is(#qr,.where,.pinBox,#pairText){display:none!important}
+/* Con el aviso a la vista, el código encoge para que todo quepa sin desplazarse. */
+.pair[data-face=wait]:has(#wall:not([hidden])) #qr svg{width:132px;height:132px}.pair[data-face=wait] #wall{margin-top:12px;padding:12px 14px}
+
+/* Todo lo que se despliega crece y se recoge, en vez de aparecer de golpe. */
+:root{interpolate-size:allow-keywords;--flow:.3s cubic-bezier(.2,.8,.2,1)}
+details::details-content{block-size:0;overflow:clip;opacity:0;transition:block-size var(--flow),opacity var(--flow),content-visibility .3s allow-discrete}details[open]::details-content{block-size:auto;opacity:1}
+summary{list-style:none}summary::-webkit-details-marker{display:none}summary svg{width:15px;height:15px;margin-left:7px;transition:transform var(--flow)}details[open]>summary svg{transform:rotate(180deg)}
+:is(#review,#wall,#newRelease,#driver,#updates){transition:height var(--flow),min-height var(--flow),margin var(--flow),padding var(--flow),opacity var(--flow),display .3s allow-discrete;overflow:clip;overflow-clip-margin:2px}
+:is(#review,#wall,#newRelease,#driver,#updates)[hidden]{height:0;min-height:0!important;margin-block:0!important;padding-block:0!important;opacity:0}
+@starting-style{:is(#review,#wall,#newRelease,#driver,#updates):not([hidden]){height:0;min-height:0;margin-block:0;padding-block:0;opacity:0}}
+#sync:not([hidden]),#routeHint:not(:empty){animation:fadeIn .3s ease-out}@keyframes fadeIn{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){details::details-content,summary svg{transition:none}}
+html.keys #ms:focus-visible{outline:2px solid #82dbb5!important;outline-offset:3px;border-radius:3px}
+/* Banderas de los idiomas */
+.flag,#language::before,#language option::before{content:"";flex:none;width:20px;height:15px;border-radius:4px;background:#ffffff1f center/cover;box-shadow:inset 0 0 0 1px #ffffff24}

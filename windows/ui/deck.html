@@ -1,0 +1,274 @@
+<!doctype html><html lang="__LANG__"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101213"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><title>Browscreen</title><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="192x192" href="/icon.png"><link rel="apple-touch-icon" href="/touch.png"><meta property="og:type" content="website"><meta property="og:site_name" content="Browscreen"><meta property="og:title" content="Browscreen"><meta property="og:description" content="browscreen.app"><meta property="og:image" content="https://browscreen.app/brand/icono-512.png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512"><meta name="twitter:card" content="summary">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#101213;color:#f5f6f6;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+[hidden]{display:none!important}
+:lang(ko){word-break:keep-all;overflow-wrap:break-word}
+button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-appearance:none;appearance:none;touch-action:manipulation}
+body{display:flex;flex-direction:column;padding:14px;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#note{margin:auto;text-align:center;max-width:22em;padding:20px}#note small{position:fixed;left:0;right:0;bottom:18px;bottom:calc(18px + env(safe-area-inset-bottom));font-size:12px;color:#8b9793}#note h1{font-size:23px;line-height:1.2;letter-spacing:-.03em;margin:0 0 8px}#note p{margin:0;color:#b5c2be}
+#grid{flex:1;min-height:0;overflow:hidden;touch-action:none;border-radius:var(--round)}
+#track{display:flex;height:100%;transition:transform .34s cubic-bezier(.22,.8,.3,1);will-change:transform}
+.sheet{flex:0 0 100%;min-width:0;height:100%;margin-right:16px;display:grid;grid-gap:var(--gap);grid-template-columns:repeat(var(--c),minmax(0,1fr));grid-template-rows:repeat(var(--r),minmax(0,1fr));visibility:hidden}
+.sheet.here,.moving .sheet{visibility:visible}
+@media(orientation:landscape){.sheet{grid-template-columns:repeat(var(--lc),minmax(0,1fr));grid-template-rows:repeat(var(--lr),minmax(0,1fr))}}
+.sheet button{position:relative;border-radius:var(--round);padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:650;font-size:var(--text);line-height:1.2;color:#fff;overflow:hidden;touch-action:none;-webkit-touch-callout:none;transition:opacity .3s,box-shadow .3s,background-color .3s}
+.sheet button svg{position:relative;width:var(--icon);height:var(--icon);flex:none}.sheet button span{position:relative;margin-top:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plain .sheet button span{position:absolute;width:1px;height:1px;margin:0;clip-path:inset(50%)}
+.sheet button.on{opacity:.78;box-shadow:inset 0 0 0 3px #ffffff59;transition-duration:.06s}
+.sheet button.ok{box-shadow:inset 0 0 0 3px #a2e8c8}.sheet button.bad{box-shadow:inset 0 0 0 3px #ffac9e}
+.sheet button[aria-pressed=true]:before{content:'✓';position:absolute;top:3px;right:5px;font-weight:800;font-size:15px}
+.sheet button[data-confirm]:after{content:attr(data-confirm);position:absolute;padding:4px 8px;background:#fff;color:#131619;border-radius:8px}
+.sheet button[aria-disabled=true]{opacity:.5}
+.sheet button.long:after{content:'';position:absolute;bottom:7px;left:50%;width:22px;height:3px;margin-left:-11px;border-radius:2px;background:#ffffff8c}
+.wave,.bar{position:absolute;left:0;top:0;pointer-events:none}.wave{border-radius:50%;background:#ffffff45}
+.bar{width:100%;height:100%;background:#ffffff2b;transform:scaleX(0);transform-origin:0 0}.rtl .bar{transform-origin:100% 0}
+.sheet i{border-radius:var(--round);border:1px solid #ffffff12}
+#exit{position:fixed;z-index:3;top:0;left:50%;width:96px;height:30px;margin-left:-48px;background:none;padding:0;touch-action:none;top:env(safe-area-inset-top)}#exit:before{content:'';display:block;width:40px;height:4px;margin:0 auto;border-radius:2px;background:#ffffff73}
+#pull{position:fixed;z-index:4;left:0;right:0;top:0;text-align:center;pointer-events:none;opacity:0;transform:translateY(-70px);transition:transform .28s cubic-bezier(.22,.8,.3,1),opacity .28s}
+#pull span{display:inline-block;margin-top:14px;margin-top:calc(14px + env(safe-area-inset-top));padding:10px 18px;border-radius:16px;background:#f5f6f6;color:#101213;font-weight:650;max-width:88%}#pull.go span{background:#a2e8c8}
+#foot{display:flex;align-items:center;justify-content:center;padding-top:10px;min-height:54px}
+#foot button{min-width:44px;height:44px;border-radius:14px;background:none;color:#b5c2be;font-weight:600;margin:0 2px;padding:0 12px}#foot button[aria-current=true]{background:#10503e;color:#fff}#full svg{width:22px;height:22px;display:block}
+#grid{transition:opacity .3s}.off #grid{opacity:.35}.whole #foot{display:none}.whole{padding-top:22px;padding-top:calc(22px + env(safe-area-inset-top))}
+.slow{transition:none!important}#lost{text-align:center;color:#ffac9e;padding-bottom:10px;font-weight:600}
+button:focus{outline:0}button:focus-visible{outline:3px solid #a2e8c8;outline-offset:2px}.sheet button:focus-visible{outline-offset:-4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main id="note"><h1 id="title"></h1><p id="text" role="status"></p><small>Powered by browscreen.app</small></main>
+<div id="lost" role="status" hidden></div>
+<main id="grid" hidden><div id="track"></div></main><nav id="foot" hidden><span id="tabs"></span><button id="full"></button></nav>
+<button id="exit" hidden></button><div id="pull" role="status"><span></span></div>
+<script type="application/json" id="pack">__PACK__</script>
+<script>
+var ICONS=__ICONS__,lang='__LANG__';
+var EN={'Escanea el código del PC':'Scan the code on the PC','En Browscreen, abre Deck y pulsa Conectar un móvil.':'In Browscreen, open Deck and press Connect a phone.','Permítelo en el PC':'Allow it on the PC','Browscreen te pregunta si reconoces este móvil.':'Browscreen is asking whether you recognise this phone.','No se ha permitido':'Not allowed','Vuelve a escanear el código del PC si quieres probar otra vez.':'Scan the code on the PC again if you want to retry.','Conectando…':'Connecting…','Sin conexión con el PC':'No connection to the PC','Abre Browscreen y comprueba que el móvil usa la misma wifi.':'Open Browscreen and check that the phone uses the same Wi-Fi.','Pantalla completa':'Full screen','Salir de pantalla completa':'Exit full screen','Desliza hacia abajo para salir':'Swipe down to exit','Suelta para salir':'Release to exit','Para quitar también las barras: Compartir y Añadir a pantalla de inicio.':'To hide the bars too: Share, then Add to Home Screen.','Página {0}':'Page {0}','Deck':'Deck'};
+var more=null;try{more=JSON.parse(document.getElementById('pack').textContent)}catch(e){}
+var words=more&&more.lang===lang?more.texts:{};
+function T(s,n){s=lang==='es'?s:words[s]||EN[s]||s;return n===undefined?s:s.replace('{0}',n)}
+function $(id){return document.getElementById(id)}
+// SHA-256 y HMAC. Por HTTP local el navegador no ofrece crypto.subtle.
+var K=(function(){var out=[],n=2;while(out.length<64){for(var p=true,i=2;i*i<=n;i++)if(n%i===0){p=false;break}if(p){var r=Math.pow(n,1/3);out.push((r-Math.floor(r))*4294967296|0)}n++}return out})();
+function sha(bytes){
+ var h=[1779033703,-1150833019,1013904242,-1521486534,1359893119,-1694144372,528734635,1541459225],m=bytes.slice(),bits=bytes.length*8,w=[],i,j;
+ m.push(128);while(m.length%64!==56)m.push(0);
+ for(i=7;i>=0;i--)m.push(i>3?0:bits>>>(i*8)&255);
+ function rot(x,n){return x>>>n|x<<32-n}
+ for(i=0;i<m.length;i+=64){
+  var a=h.slice();
+  for(j=0;j<64;j++){
+   if(j<16)w[j]=m[i+j*4]<<24|m[i+j*4+1]<<16|m[i+j*4+2]<<8|m[i+j*4+3];
+   else{var x=w[j-15],y=w[j-2];w[j]=w[j-16]+(rot(x,7)^rot(x,18)^x>>>3)+w[j-7]+(rot(y,17)^rot(y,19)^y>>>10)|0}
+   var t1=a[7]+(rot(a[4],6)^rot(a[4],11)^rot(a[4],25))+(a[4]&a[5]^~a[4]&a[6])+K[j]+w[j]|0,t2=(rot(a[0],2)^rot(a[0],13)^rot(a[0],22))+(a[0]&a[1]^a[0]&a[2]^a[1]&a[2])|0;
+   a=[t1+t2|0,a[0],a[1],a[2],a[3]+t1|0,a[4],a[5],a[6]]
+  }
+  for(j=0;j<8;j++)h[j]=h[j]+a[j]|0
+ }
+ for(i=0,m=[];i<8;i++)for(j=3;j>=0;j--)m.push(h[i]>>>(j*8)&255);
+ return m
+}
+function bytes(s){s=unescape(encodeURIComponent(s));var b=[];for(var i=0;i<s.length;i++)b.push(s.charCodeAt(i));return b}
+function hmac(hex,msg){
+ var k=[],i,a=[],b=[];for(i=0;i<hex.length;i+=2)k.push(parseInt(hex.substr(i,2),16));
+ while(k.length<64)k.push(0);for(i=0;i<64;i++){a.push(k[i]^54);b.push(k[i]^92)}
+ return sha(b.concat(sha(a.concat(bytes(msg))))).map(function(x){return ('0'+x.toString(16)).slice(-2)}).join('')
+}
+function keep(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(e){return ''}}
+var key=/^#[0-9a-f]{32}$/.test(location.hash)?location.hash.slice(1):keep('deckKey'),salt='',turn=0,view='',data=null,page=0,misses=0,line=Promise.resolve(),timer;
+if(location.hash){keep('deckKey',key);history.replaceState(null,'',location.pathname)}
+var agent=navigator.userAgent,name=/iPhone/.test(agent)?'iPhone':/iPad/.test(agent)||/Macintosh/.test(agent)&&navigator.maxTouchPoints>1?'iPad':/Android/.test(agent)?'Android':'';
+// Los mensajes salen de uno en uno: cada uno lleva un número mayor que el anterior.
+function send(body){
+ var job=line.then(function(){return post(body,true)});
+ line=job.catch(function(){});return job
+}
+function post(body,again){
+ var b=JSON.stringify(body),t=turn=Math.max(turn+1,Date.now()),stop=window.AbortController&&new AbortController(),clock=setTimeout(function(){if(stop)stop.abort()},5000);
+ return fetch('/botones',{method:'POST',body:JSON.stringify({s:salt,t:t,b:b,m:hmac(key,salt+'|'+t+'|'+b)}),signal:stop?stop.signal:undefined}).then(function(r){
+  return r.text().then(function(text){
+   clearTimeout(clock);
+   if(r.status===409&&again&&/^[0-9a-f]{32}$/.test(text)){salt=text;return post(body,false)}
+   return {status:r.status,text:text}
+  })
+ },function(e){clearTimeout(clock);throw e})
+}
+function note(title,text){$('note').hidden=false;$('grid').hidden=$('foot').hidden=$('lost').hidden=$('exit').hidden=true;letAll();$('title').textContent=T(title);$('text').textContent=text?T(text):''}
+function scan(){key='';keep('deckKey','');data=null;view='';note('Escanea el código del PC','En Browscreen, abre Deck y pulsa Conectar un móvil.')}
+function look(){
+ clearTimeout(timer);
+ if(!key)return;
+ if(document.hidden)return;
+ send({do:'look',p:2,v:view,name:name}).then(function(r){
+  if(r.status===202){misses=0;note('Permítelo en el PC','Browscreen te pregunta si reconoces este móvil.')}
+  else if(r.status===403){scan();if(r.text==='no')note('No se ha permitido','Vuelve a escanear el código del PC si quieres probar otra vez.');return}
+  else if(r.status===200){misses=0;if(r.text){data=JSON.parse(r.text);if(data.lang!==lang){
+   if(data.lang!=='en'&&data.lang!=='es'){location.reload();return}
+   lang=data.lang;document.documentElement.lang=lang;words={};shown=''
+  }view=data.v;draw()}else if(data)show()}
+  else throw Error();
+  timer=setTimeout(look,1500)
+ }).catch(function(){
+  misses++;
+  if(data&&misses>1){document.body.classList.add('off');$('lost').hidden=false;$('lost').textContent=T('Sin conexión con el PC')}
+  else if(!data)note('Sin conexión con el PC','Abre Browscreen y comprueba que el móvil usa la misma wifi.');
+  timer=setTimeout(look,2500)
+ })
+}
+function show(){document.body.classList.remove('off');$('note').hidden=$('lost').hidden=true;$('grid').hidden=$('foot').hidden=false;$('exit').hidden=!whole}
+// Animaciones. El botón nunca cambia de tamaño: se mueven la luz, la barra y las páginas.
+var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)');
+function anim(el,frames,ms,ease){return el.animate&&!(calm&&calm.matches)?el.animate(frames,{duration:ms,easing:ease||'cubic-bezier(.22,.8,.3,1)'}):null}
+function buzz(n){if(navigator.vibrate)try{navigator.vibrate(n)}catch(e){}}
+function wave(el,x,y){
+ var r=el.getBoundingClientRect(),size=Math.max(r.width,r.height)*2.2,w=document.createElement('b');
+ w.className='wave';w.style.width=w.style.height=size+'px';w.style.left=(x===undefined?r.width/2:x-r.left)-size/2+'px';w.style.top=(y===undefined?r.height/2:y-r.top)-size/2+'px';
+ var a=anim(w,[{transform:'scale(.05)',opacity:1},{transform:'scale(1)',opacity:0}],520,'cubic-bezier(.2,.6,.3,1)');
+ if(a){el.appendChild(w);a.onfinish=a.oncancel=function(){if(w.parentNode)w.parentNode.removeChild(w)}}
+}
+function mark(el,c){el.classList.remove('ok','bad');el.classList.add(c);clearTimeout(el.off);el.off=setTimeout(function(){el.classList.remove(c)},c==='ok'?260:900)}
+function tap(el,x,y){if(el.b.obs===null)return;buzz(12);wave(el,x,y);send({do:'press',id:el.b.id}).then(function(r){if(r.status===202){el.setAttribute('data-confirm','PC');setTimeout(function(){el.removeAttribute('data-confirm')},3000)}else mark(el,r.status===200?'ok':'bad')},function(){mark(el,'bad')})}
+// Mantener pulsado: baja al tocar, avisa de que sigue ahí y sube al soltar. El PC lo suelta por su cuenta si deja de tener noticias.
+var downs=[];
+function hold(el,x,y){
+ if(el.hold)return;
+ var id=el.b.id,h=el.hold={el:el,id:id},bar=document.createElement('b');
+ buzz(12);wave(el,x,y);el.classList.add('on');bar.className='bar';el.insertBefore(bar,el.firstChild);h.bar=bar;
+ anim(bar,[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],el.b.hold*1000,'linear');
+ h.end=setTimeout(function(){buzz(30);let1(h)},el.b.hold*1000);downs.push(h);
+ function still(){h.beat=setTimeout(function(){if(!h.over)send({do:'keep',id:id}).then(function(r){if(r.status===410)let1(h);else still()},still)},600)}
+ send({do:'down',id:id}).then(function(r){if(r.status!==200){mark(el,'bad');let1(h)}else if(!h.over)still()},function(){mark(el,'bad');let1(h)})
+}
+function let1(h){
+ if(h.over)return;
+ h.over=true;clearTimeout(h.end);clearTimeout(h.beat);downs.splice(downs.indexOf(h),1);h.el.hold=null;h.el.classList.remove('on');
+ var a=anim(h.bar,[{opacity:1},{opacity:0}],200);if(a)a.onfinish=gone;else gone();
+ function gone(){if(h.bar.parentNode)h.bar.parentNode.removeChild(h.bar)}
+ send({do:'up',id:h.id}).catch(function(){})
+}
+function letAll(){downs.slice().forEach(let1)}
+function make(b){
+ var el=document.createElement('button');el.b=b;el.id='b'+b.id;
+ el.oncontextmenu=function(e){e.preventDefault()};
+ el.addEventListener('pointerdown',function(e){
+  if(e.button)return;
+  if(!el.b.hold){el.classList.add('on');return}
+  el.touched=Date.now();try{el.setPointerCapture(e.pointerId)}catch(x){}hold(el,e.clientX,e.clientY)
+ });
+ ['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(function(n){el.addEventListener(n,function(){if(el.hold){if(n!=='pointerleave'){el.touched=Date.now();let1(el.hold)}}else el.classList.remove('on')})});
+ // Con el teclado o un lector de pantalla no hay dedo que levantar: cuenta como una pulsación.
+ el.onclick=function(e){if(el.b.hold&&Date.now()-(el.touched||0)<700)return;tap(el,e.detail?e.clientX:undefined,e.detail?e.clientY:undefined)};
+ return el
+}
+function paint(el,b){
+ var was=JSON.stringify(b);if(el.was===was)return el;
+ if(el.hold)let1(el.hold);
+ el.b=b;el.style.backgroundColor=b.color;el.innerHTML=ICONS[b.icon]||'';el.className=b.hold?'long':'';
+ if(b.name){var label=document.createElement('span');label.textContent=b.name;el.appendChild(label);el.removeAttribute('aria-label')}else el.setAttribute('aria-label',b.icon);
+ if(typeof b.obs==='boolean')el.setAttribute('aria-pressed',String(b.obs));else el.removeAttribute('aria-pressed');
+ if(b.obs===null)el.setAttribute('aria-disabled','true');else el.removeAttribute('aria-disabled');
+ el.was=was;return el
+}
+// Solo cambia lo que ha cambiado: un botón que se mueve en el PC se desliza hasta su sitio nuevo.
+var shown='';
+function draw(){
+ var track=$('track'),tabs=$('tabs'),old={},from={},fresh=!track.firstChild;
+ page=Math.min(page,data.pages.length-1);show();
+ [].forEach.call(track.querySelectorAll('button'),function(el){old[el.id]=el;if(el.parentNode.classList.contains('here'))from[el.id]=el.getBoundingClientRect()});
+ while(track.children.length>data.pages.length)track.removeChild(track.lastChild);
+ while(track.children.length<data.pages.length){var s=document.createElement('div');s.className='sheet';track.appendChild(s)}
+ data.pages.forEach(function(p,n){
+  var sheet=track.children[n],turned=p.cols<p.rows,set=function(k,v){sheet.style.setProperty(k,v)};
+  // Tumbado, el lado largo de la cuadrícula va a lo largo del móvil.
+  set('--c',p.cols);set('--r',p.rows);set('--lc',turned?p.rows:p.cols);set('--lr',turned?p.cols:p.rows);
+  p.list.forEach(function(b,i){
+   var now=sheet.children[i],el=b?paint(old['b'+b.id]||make(b),b):now&&now.tagName==='I'?now:document.createElement('i');
+   if(now!==el)sheet.insertBefore(el,now||null)
+  });
+  while(sheet.children.length>p.list.length)sheet.removeChild(sheet.lastChild)
+ });
+ var count=String(data.pages.length);
+ if(shown!==count){shown=count;tabs.textContent='';if(data.pages.length>1)data.pages.forEach(function(p,i){
+  var el=document.createElement('button');el.textContent=i+1;el.setAttribute('aria-label',T('Página {0}',i+1));el.onclick=function(){go(i)};tabs.appendChild(el)
+ })}
+ $('grid').setAttribute('aria-label',T('Deck'));$('full').setAttribute('aria-label',T('Pantalla completa'));$('exit').setAttribute('aria-label',T('Salir de pantalla completa'));
+ go(page,true);fit();
+ [].forEach.call(track.children[page].children,function(el,i){
+  if(fresh){anim(el,[{opacity:0,transform:'translateY(14px)'},{opacity:0,transform:'translateY(14px)',offset:i*30/(320+i*30)},{opacity:1,transform:'none'}],320+i*30);return}
+  if(el.tagName==='I')return;
+  var a=from[el.id],b=el.getBoundingClientRect();
+  if(!a)anim(el,[{opacity:0},{opacity:1}],260);
+  else if(a.left!==b.left||a.top!==b.top)anim(el,[{transform:'translate('+(a.left-b.left)+'px,'+(a.top-b.top)+'px)'},{transform:'none'}],320)
+ })
+}
+// Icono y letra según lo que mide cada casilla.
+function fit(){
+ if(!data||!data.pages.length)return;
+ var g=$('grid'),flat=innerWidth>innerHeight,w=1e4,h=1e4;
+ data.pages.forEach(function(p){var c=p.cols,r=p.rows;if(flat&&c<r){c=p.rows;r=p.cols}w=Math.min(w,g.clientWidth/c);h=Math.min(h,g.clientHeight/r)});
+ var s=Math.min(w,h),set=function(k,v){g.style.setProperty(k,Math.round(v)+'px')};
+ set('--gap',s<90?8:12);set('--round',Math.min(24,s*.2));set('--icon',Math.max(20,Math.min(52,s*.32)));set('--text',Math.max(11,Math.min(18,s*.13)));
+ g.classList.toggle('plain',w<66||h<74)
+}
+var settle;
+function go(i,still){
+ var track=$('track');page=i;clearTimeout(settle);
+ document.body.classList.add('moving');
+ if(still){track.classList.add('slow');place(0);track.offsetWidth;track.classList.remove('slow')}else place(0);
+ [].forEach.call(track.children,function(s,n){s.classList.toggle('here',n===page)});
+ [].forEach.call($('tabs').children,function(t,n){t.setAttribute('aria-current',String(n===page))});
+ settle=setTimeout(function(){document.body.classList.remove('moving')},still?0:360)
+}
+function place(dx){$('track').style.transform='translate3d(calc('+-page*100+'% - '+page*16+'px + '+dx+'px),0,0)'}
+// Un dedo: a los lados cambia de página y hacia abajo sale de pantalla completa. Sobre un botón de mantener no se arrastra.
+var drag=null,whole=false,told;
+function pull(text,y,ready){var p=$('pull');clearTimeout(told);p.firstChild.textContent=text;p.style.opacity=text?1:0;p.style.transform='translateY('+(text?y:-70)+'px)';p.classList.toggle('go',!!ready)}
+function start(e){if(drag||e.button||e.target.closest&&(e.target.closest('#foot')||!e.target.closest('#exit')&&e.target.closest('.long')))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,at:Date.now(),way:''}}
+function drop(e){
+ if(!drag||e.pointerId!==drag.id)return;
+ var d=drag,dx=e.clientX-d.x,dy=e.clientY-d.y,quick=Date.now()-d.at<260,far=e.type==='pointerup';drag=null;
+ if(d.way==='x'){
+  $('track').classList.remove('slow');
+  var to=page+(far&&Math.abs(dx)>(quick?30:innerWidth*.28)?dx<0?1:-1:0);go(Math.max(0,Math.min(data.pages.length-1,to)))
+ }else if(d.way==='y'){pull('');if(far&&dy>90)leave()}
+ if(d.way)swiped=Date.now()
+}
+var swiped=0;
+document.addEventListener('pointerdown',start);
+document.addEventListener('pointermove',function(e){
+ if(!drag||e.pointerId!==drag.id||!data)return;
+ var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.way){
+  if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)&&data.pages.length>1){drag.way='x';document.body.classList.add('moving');clearTimeout(settle);$('track').classList.add('slow')}
+  else if(whole&&dy>12&&dy>Math.abs(dx))drag.way='y';
+  else return;
+  [].forEach.call(document.querySelectorAll('.on:not(.long)'),function(el){el.classList.remove('on')})
+ }
+ // En la primera y la última página el arrastre se frena.
+ if(drag.way==='x')place((page===0&&dx>0||page===data.pages.length-1&&dx<0)?dx*.25:dx);
+ else pull(dy>90?T('Suelta para salir'):T('Desliza hacia abajo para salir'),Math.max(0,Math.min(60,dy*.4)),dy>90)
+});
+document.addEventListener('pointerup',drop);document.addEventListener('pointercancel',drop);
+document.addEventListener('click',function(e){if(Date.now()-swiped<350){swiped=0;e.stopPropagation();e.preventDefault()}},true);
+// Pantalla completa. El iPhone no deja a una web quitar las barras: se añade a la pantalla de inicio, y para eso la dirección lleva la clave mientras dura.
+var root=document.documentElement,alone=navigator.standalone||window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
+function native(){return document.fullscreenElement||document.webkitFullscreenElement}
+function enter(){
+ whole=true;document.body.classList.add('whole');$('exit').hidden=false;fit();
+ var ask=root.requestFullscreen||root.webkitRequestFullscreen,text=T('Desliza hacia abajo para salir'),ms=2600;
+ if(ask)try{var r=ask.call(root,{navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})}catch(e){}
+ else if(name==='iPhone'&&!alone){history.replaceState(null,'','#'+key);text=T('Para quitar también las barras: Compartir y Añadir a pantalla de inicio.');ms=6000}
+ pull(text,0);told=setTimeout(function(){pull('')},ms)
+}
+function leave(){
+ if(!whole)return;
+ whole=false;document.body.classList.remove('whole');$('exit').hidden=true;pull('');fit();
+ if(location.hash)history.replaceState(null,'',location.pathname);
+ if(native())(document.exitFullscreen||document.webkitExitFullscreen).call(document)
+}
+$('full').innerHTML=ICONS._full;$('full').onclick=enter;$('exit').onclick=leave;
+['fullscreenchange','webkitfullscreenchange'].forEach(function(n){document.addEventListener(n,function(){if(!native())leave();fit()})});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')leave()});
+addEventListener('resize',fit);addEventListener('blur',letAll);addEventListener('pagehide',letAll);
+document.addEventListener('visibilitychange',function(){if(document.hidden)letAll()});
+document.addEventListener('visibilitychange',look);
+addEventListener('hashchange',function(){location.reload()});
+if(key){note('Conectando…');look()}else scan()
+</script></html>

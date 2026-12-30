@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Browscreen</title>
+<!-- Página que se abre en el Chromecast. La dirección se registra en la consola de Google Cast. La otra mitad es app/cast.js, en Windows.
+     Sin ?. ni ??: los Chromecast antiguos llevan un Chromium viejo. Google no permite copiar su biblioteca. -->
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#101213;color:#f5f6f6;font-family:Roboto,"Segoe UI",sans-serif;overflow:hidden}
+video{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;transition:opacity .3s}
+.live video{opacity:1}.live main{opacity:0}
+main{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:opacity .3s}
+img{width:12vw;margin-bottom:3vw}h1{margin:0;font-size:3.4vw;letter-spacing:-.04em}p{margin:1vw 0 0;font-size:1.7vw;color:#a5adab}
+</style>
+<body><main><img src="/brand/marca.svg" alt=""><h1 id="title">Browscreen</h1><p id="text"></p></main><video id="video" autoplay playsinline></video>
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<script>
+'use strict';
+var NS='urn:x-cast:app.browscreen',video=document.getElementById('video'),root=document.documentElement;
+var texts={es:{wait:'Preparando la imagen…',weak:'La señal es débil. Recuperando…'},en:{wait:'Getting the picture ready…',weak:'Weak signal. Reconnecting…'}};
+var lang=/^en/i.test(navigator.language)?'en':'es',context=cast.framework.CastReceiverContext.getInstance();
+var peer=null,owner='',timer=0,weak=0,previous=0,frames=null;
+function say(key){document.getElementById('text').textContent=texts[lang][key]}
+function send(data){try{context.sendCustomMessage(NS,owner,data)}catch(e){}}
+function finish(){send({type:'leave'});setTimeout(function(){context.stop()},200)}
+function clear(){clearInterval(timer);clearTimeout(weak);if(peer){peer.oniceconnectionstatechange=null;peer.ontrack=null;peer.close();peer=null}video.srcObject=null;root.className='';previous=0;frames=null}
+function decoded(){
+ return peer.getStats().then(function(stats){
+  var now=null,before=frames;stats.forEach(function(x){if(x.type==='inbound-rtp'&&(x.kind||x.mediaType)==='video')now={n:x.framesDecoded,t:x.timestamp}});
+  frames=now;if(!before||!now||now.t<=before.t||now.n<before.n)return;return Math.round((now.n-before.n)*1000/(now.t-before.t))
+ }).catch(function(){})
+}
+function connect(offer){
+ clear();lang=offer.lang==='en'?'en':'es';root.lang=lang;say('wait');
+ var mine=peer=new RTCPeerConnection({iceServers:[]});
+ peer.ontrack=function(e){video.srcObject=e.streams[0];try{e.receiver.playoutDelayHint=0;e.receiver.jitterBufferTarget=0}catch(x){}};
+ peer.oniceconnectionstatechange=function(){
+  var s=mine.iceConnectionState;
+  if(s==='failed')finish();
+  else if(s==='disconnected'){say('weak');weak=setTimeout(finish,8000)}
+  else if(s==='connected'||s==='completed')clearTimeout(weak)
+ };
+ mine.setRemoteDescription({type:'offer',sdp:offer.sdp}).then(function(){return mine.createAnswer()}).then(function(a){return mine.setLocalDescription(a)}).then(function(){
+  return new Promise(function(done){mine.onicegatheringstatechange=function(){if(mine.iceGatheringState==='complete')done()};if(mine.iceGatheringState==='complete')done();setTimeout(done,1500)})
+ }).then(function(){
+  if(peer!==mine)return;
+  send({type:'answer',id:offer.id,nonce:offer.nonce,sdp:mine.localDescription.sdp});
+  timer=setInterval(function(){
+   decoded().then(function(fps){
+    if(peer!==mine)return;
+    var track=video.srcObject&&video.srcObject.getAudioTracks()[0],moving=!video.paused&&video.currentTime>previous&&video.videoWidth>0;
+    previous=video.currentTime;send({type:'status',id:offer.id,sound:!!(moving&&!video.muted&&track&&track.readyState==='live'&&!track.muted),decodedFps:fps})
+   })
+  },2000)
+ }).catch(function(){if(peer===mine)finish()})
+}
+video.onplaying=function(){root.className='live'};
+video.onloadedmetadata=function(){var p=video.play();if(p)p.catch(function(){video.muted=true;video.play().catch(function(){})})};
+// Solo manda el primer PC que llega. Otro equipo de la red no puede cambiar la imagen.
+context.addCustomMessageListener(NS,function(e){
+ var m=e.data;if(!m||m.type!=='offer'||typeof m.sdp!=='string'||owner&&e.senderId!==owner)return;
+ owner=e.senderId;connect(m)
+});
+context.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED,function(e){if(!owner||e.senderId===owner||!context.getSenders().length)context.stop()});
+say('wait');
+var options=new cast.framework.CastReceiverOptions();options.disableIdleTimeout=true;options.skipPlayersLoad=true;options.customNamespaces={};options.customNamespaces[NS]=cast.framework.system.MessageType.JSON;
+context.start(options);
+</script></body></html>
